@@ -1,0 +1,98 @@
+// Plays a Tap Race round over WebSockets against a running server and checks the points it awards:
+//   node scripts/round.mjs [ws://localhost:4323/ws]
+import WebSocket from 'ws';
+import assert from 'node:assert/strict';
+
+const URL = process.argv[2] ?? 'ws://localhost:4323/ws';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function client() {
+  const ws = new WebSocket(URL);
+  let last = null;
+  const waiters = [];
+  ws.on('message', (d) => {
+    const m = JSON.parse(String(d));
+    if (m.t === 'state') last = m.view;
+    for (const w of [...waiters]) if (w.pred(m)) waiters.splice(waiters.indexOf(w), 1), w.resolve(m);
+  });
+  const next = (pred, ms = 5000) =>
+    new Promise((resolve, reject) => {
+      waiters.push({ pred, resolve });
+      setTimeout(() => reject(new Error('timed out')), ms);
+    });
+  return {
+    open: new Promise((r) => ws.on('open', r)),
+    next,
+    send: (m) => ws.send(JSON.stringify(m)),
+    /** The latest state if it already passes, else the next one that does. */
+    state: (pred, ms) => (last && pred(last) ? Promise.resolve(last) : next((m) => m.t === 'state' && pred(m.view), ms).then((m) => m.view)),
+    error: () => next((m) => m.t === 'error'),
+    close: () => ws.close(),
+  };
+}
+
+const host = client();
+await host.open;
+host.send({ t: 'create' });
+const { code } = await host.next((m) => m.t === 'created');
+
+async function captain(name, teamName) {
+  const c = client();
+  await c.open;
+  c.send({ t: 'newTeam', code, name, teamName });
+  await c.next((m) => m.t === 'joined');
+  c.send({ t: 'readyUp' });
+  return c;
+}
+const fast = await captain('Ann', 'Fast');
+const slow = await captain('Cat', 'Slow');
+let v = await host.state((v) => v.players.length === 2 && v.players.every((p) => p.ready));
+const team = (name) => v.teams.find((t) => t.name === name).id;
+
+host.send({ t: 'settings', settings: { points: [5, 3, -1] } });
+assert.match((await host.error()).msg, /Points must be/);
+host.send({ t: 'settings', settings: { points: [5, 3, 1] } });
+await host.state((v) => v.settings.points.join() === '5,3,1');
+
+host.send({ t: 'start' });
+await host.state((v) => v.phase === 'playing');
+host.send({ t: 'play', game: 'nope' });
+assert.equal((await host.error()).msg, 'Unknown game');
+
+host.send({ t: 'play', game: 'taprace' });
+v = await host.state((v) => v.round?.game === 'taprace');
+const startsAt = v.round.startsAt;
+// Taps during the countdown don't count.
+fast.send({ t: 'input', data: { tap: true } });
+await wait(startsAt - Date.now() + 100);
+v = await host.state(() => true);
+assert.ok(v.round.state.lanes.every((l) => l.taps === 0), 'countdown taps ignored');
+
+const tap = async (c, n) => {
+  for (let i = 0; i < n; i++) {
+    c.send({ t: 'input', data: { tap: true } });
+    await wait(55);
+  }
+};
+const target = v.round.state.lanes[0].target;
+await tap(fast, target);
+await tap(slow, target);
+v = await host.state((v) => v.round?.result, 5000);
+assert.deepEqual(
+  v.round.result.map((p) => [p.teamId, p.place, p.points]),
+  [[team('Fast'), 1, 5], [team('Slow'), 2, 3]],
+);
+assert.equal(v.teams.find((t) => t.name === 'Fast').score, 5);
+assert.equal(v.teams.find((t) => t.name === 'Slow').score, 3);
+const pv = await fast.state((v) => v.round?.result);
+assert.equal(pv.round.mine.taps, target, 'phone sees its own taps');
+
+// A stopped round scores nothing.
+host.send({ t: 'play', game: 'taprace' });
+await host.state((v) => v.round && !v.round.result);
+host.send({ t: 'stop' });
+v = await host.state((v) => v.round === null);
+assert.deepEqual(v.teams.map((t) => t.score).sort(), [3, 5]);
+
+for (const c of [host, fast, slow]) c.close();
+console.log('round ok');

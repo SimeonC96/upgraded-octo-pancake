@@ -160,3 +160,13 @@ export async function uploadPhoto(code: string, token: string, kind: 'team' | 'p
   });
   if (!res.ok) throw new Error((await res.text()) || 'Upload failed');
 }
+
+/** Re-renders every `ms` and returns the server's clock. */
+export function useNow(ms = 250) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const i = setInterval(() => tick((x) => x + 1), ms);
+    return () => clearInterval(i);
+  }, [ms]);
+  return serverNow();
+}

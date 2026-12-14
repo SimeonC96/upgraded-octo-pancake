@@ -85,12 +85,23 @@ export function QR({ url, size = 160 }: { url: string; size?: number }) {
 }
 
 /** Input that edits a local draft and commits on blur or Enter, so server pushes never clobber typing. */
-export function Field({ value, onCommit, class: klass }: { value: string; onCommit: (v: string) => void; class?: string }) {
+export function Field({
+  value,
+  onCommit,
+  class: klass,
+  inputMode,
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  class?: string;
+  inputMode?: 'numeric' | 'text';
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <span class={cls('field', klass)}>
       <input
         value={draft ?? value}
+        inputMode={inputMode}
         onInput={(e) => setDraft(e.currentTarget.value)}
         onBlur={() => {
           if (draft !== null && draft !== value) onCommit(draft);
@@ -114,4 +125,26 @@ export function Offline({ status }: { status: Status }) {
 
 export function Loading({ text = 'Connecting…' }: { text?: string }) {
   return <div class="center muted">{text}</div>;
+}
+
+/** Whole seconds from `now` until a server time, never below 0. */
+export const secsLeft = (at: number, now: number) => Math.max(0, Math.ceil((at - now) / 1000));
+
+/** Teams by points, most first. */
+export const byScore = (teams: TeamInfo[]) => [...teams].sort((a, b) => b.score - a.score);
+
+export function Scoreboard({ v, big }: { v: CommonView; big?: boolean }) {
+  const teams = byScore(v.teams);
+  return (
+    <ol class={cls('scoreboard plain', big && 'big')}>
+      {teams.map((t) => (
+        <li key={t.id} style={{ '--c': t.color }}>
+          <span class="sb-rank">{teams.filter((o) => o.score > t.score).length + 1}</span>
+          <TeamMark team={t} size={big ? 44 : 28} />
+          <span class="grow sb-name">{t.name}</span>
+          <span class="sb-score">{t.score}</span>
+        </li>
+      ))}
+    </ol>
+  );
 }

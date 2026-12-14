@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
 import type { ScreenView } from '../../shared/protocol.ts';
 import { useRoom } from '../net.ts';
-import { Loading, Members, Offline, QR, ReadyBadge, TeamMark, joinLink } from '../ui.tsx';
+import { RoundBig } from '../round.tsx';
+import { Loading, Members, Offline, QR, ReadyBadge, Scoreboard, TeamMark, joinLink } from '../ui.tsx';
 
-/** The big shared screen: room QR and every team's QR in the lobby, the teams during the game. */
+/** The big shared screen: room QR and every team's QR in the lobby; the round or the scores during the game. */
 export function Screen({ code }: { code: string }) {
   const [gone, setGone] = useState(false);
   const { view, status } = useRoom(
@@ -18,7 +19,7 @@ export function Screen({ code }: { code: string }) {
   return (
     <div class="screen">
       <Offline status={status} />
-      {view.phase === 'lobby' ? <ScreenLobby v={view} /> : <ScreenGame v={view} />}
+      {view.phase === 'lobby' ? <ScreenLobby v={view} /> : view.round ? <RoundBig v={view} r={view.round} /> : <Scoreboard v={view} big />}
     </div>
   );
 }
@@ -47,24 +48,6 @@ function ScreenLobby({ v }: { v: ScreenView }) {
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function ScreenGame({ v }: { v: ScreenView }) {
-  return (
-    <div class="team-columns">
-      {v.teams.map((t) => (
-        <div key={t.id} class="team-col" style={{ '--c': t.color }}>
-          <div class="row">
-            <TeamMark team={t} size={48} />
-            <h2 class="grow">{t.name}</h2>
-          </div>
-          <div class="member-list">
-            <Members v={v} team={t} size={36} />
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

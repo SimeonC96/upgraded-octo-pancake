@@ -512,3 +512,280 @@ input:focus {
     text-align: center;
   }
 }
+
+/* ── match: points, picker, scores ── */
+.points {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.points label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.points .field {
+  color: var(--text);
+}
+.game-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+}
+.game-btn {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  padding: 12px;
+}
+.game-icon {
+  font-size: 1.8rem;
+}
+.scoreboard li {
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+  border-left: 4px solid var(--c);
+}
+.sb-rank {
+  width: 1.4em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sb-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-score {
+  font-weight: 800;
+  font-size: 1.2em;
+  font-variant-numeric: tabular-nums;
+}
+.scoreboard.big {
+  max-width: 900px;
+  margin: 0 auto;
+  font-size: 2rem;
+  gap: 12px;
+}
+.scoreboard.big li {
+  padding: 14px 20px;
+}
+
+/* ── a round on a shared screen ── */
+.round-big {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.round-title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  text-align: center;
+}
+.screen .round-title {
+  font-size: 2.6rem;
+}
+.round-stage {
+  position: relative;
+}
+.countdown-big {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: min(40vh, 16rem);
+  font-weight: 900;
+  color: var(--accent);
+  background: rgba(22, 15, 43, 0.6);
+  border-radius: var(--radius);
+}
+.game-clock {
+  align-self: flex-end;
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.results {
+  gap: 8px;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+}
+.results li {
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border-left: 6px solid var(--c);
+  font-size: 1.3rem;
+}
+.screen .results li {
+  font-size: 2rem;
+}
+.res-place {
+  width: 2.4em;
+  font-weight: 800;
+  color: var(--muted);
+}
+.results .p1 .res-place {
+  color: #ffd23f;
+}
+.res-name {
+  font-weight: 700;
+}
+.res-points {
+  font-weight: 800;
+  color: var(--up);
+}
+.res-total {
+  min-width: 2em;
+  text-align: right;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── a round on a phone: fills the screen, never scrolls ── */
+.page.play {
+  min-height: 100dvh;
+}
+.pad {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+.countdown-pad {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 10rem;
+  font-weight: 900;
+  color: var(--accent);
+}
+.my-place {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 14px;
+  font-size: 3rem;
+}
+.my-place span {
+  color: var(--up);
+  font-weight: 800;
+}
+
+/* ── Tap Race ── */
+.taprace {
+  /* one grid for every lane, so names take the width the longest needs and the tracks line up */
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 14px 18px;
+}
+.taprace .game-clock {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+.lane {
+  display: contents;
+}
+.lane-name {
+  max-width: 30vw;
+  font-weight: 800;
+  font-size: 1.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen .lane-name {
+  font-size: 2rem;
+}
+.track {
+  position: relative;
+  height: 56px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3);
+  margin-right: 56px;
+}
+.trail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 70%, transparent);
+  transition: width 0.15s;
+}
+.runner {
+  display: grid;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transition: left 0.15s;
+}
+.flag {
+  position: absolute;
+  right: -48px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+.screen .taprace {
+  gap: 28px 24px;
+  margin-top: 4vh;
+}
+.screen .track {
+  height: 90px;
+  margin-right: 80px;
+}
+.screen .runner > * {
+  /* TeamMark sizes itself inline; the TV needs it bigger */
+  width: 76px !important;
+  height: 76px !important;
+}
+.screen .flag {
+  right: -70px;
+  font-size: 2.6rem;
+}
+.screen .game-clock {
+  font-size: 3rem;
+}
+.lane.done .flag {
+  color: #ffd23f;
+}
+.taprace-pad .meter {
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.meter-fill {
+  height: 100%;
+  background: var(--c);
+  transition: width 0.15s;
+}
+.tap-btn {
+  flex: 1;
+  min-height: 200px;
+  border-radius: 28px;
+  border: 0;
+  background: var(--c);
+  color: #fff;
+  font-size: 4rem;
+  font-weight: 900;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  /* no zoom, selection or callout while mashing */
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tap-btn:not(:disabled):active {
+  transform: scale(0.96);
+  filter: brightness(1.15);
+}

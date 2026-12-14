@@ -28,6 +28,16 @@ export class Hub {
     return room;
   }
 
+  tick(now: number) {
+    for (const room of this.rooms.values()) {
+      try {
+        room.tick(now);
+      } catch (e) {
+        console.error(`room ${room.code} tick failed`, e);
+      }
+    }
+  }
+
   roomFor(code: unknown) {
     return this.rooms.get(String(code ?? '').toUpperCase());
   }

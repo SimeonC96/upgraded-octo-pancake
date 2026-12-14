@@ -12,4 +12,13 @@ Open `/host` on the host computer. Players scan the room QR to create a team (th
 
 QR codes point at the LAN address. Set `PUBLIC_URL=http://<address>:4323 ./restart.sh` to use another one.
 
-`node scripts/lobby.mjs` checks the team flow against the running server.
+## Mini games
+
+Once the match starts, the host picks a mini game for each round. The main screen and host page show it, and phones get the controls. Each round awards the host's points for 1st, 2nd and 3rd (default 3/2/1).
+
+To add a game, follow `.claude/skills/mini-game/SKILL.md`. Tap Race is the worked example.
+
+## Checks
+
+- `node --disable-warning=ExperimentalWarning scripts/check-games.ts` plays every game with bots.
+- `node scripts/round.mjs` and `node scripts/lobby.mjs` check a scored round and the team flow against the running server.

@@ -1,11 +1,23 @@
-/** `lobby` while teams form; `playing` once the host starts the game. */
+import type { GameId, GameViews } from './games/index.ts';
+import type { PlacePoints, Placing } from './scoring.ts';
+
+export type { GameId, PlacePoints, Placing };
+
+/** `lobby` while teams form; `playing` once the host starts: rounds of mini games, one after another. */
 export type Phase = 'lobby' | 'playing';
+
+export interface Settings {
+  /** Points a mini game awards for 1st, 2nd and 3rd. */
+  points: PlacePoints;
+}
 
 export interface TeamInfo {
   id: string;
   name: string;
   color: string;
   captainId: string | null;
+  /** Points from every mini game this match. */
+  score: number;
   /** Versioned URL of the captain's team photo. */
   photo: string | null;
 }
@@ -28,9 +40,25 @@ export interface LogEvent {
   text: string;
 }
 
+interface RoundBase {
+  /** Counts rounds this match, so screens can tell a new round of the same game. */
+  n: number;
+  /** Controls open at this server time; before it, screens count down. */
+  startsAt: number;
+  /** Places and points once the game is over; null while it runs. */
+  result: Placing[] | null;
+}
+
+/** The mini game being played, or just finished. */
+export type RoundView = {
+  [K in GameId]: RoundBase & { game: K; state: GameViews[K]['state']; mine: GameViews[K]['mine'] | null };
+}[GameId];
+
 export interface CommonView {
   code: string;
   phase: Phase;
+  settings: Settings;
+  round: RoundView | null;
   /** Where phones reach the server, e.g. http://192.168.0.10:4323. */
   joinUrl: string;
   teams: TeamInfo[];
@@ -68,13 +96,20 @@ export type ClientMsg =
   // host
   | { t: 'updateTeam'; id: string; name?: string; color?: string }
   | { t: 'removeTeam'; id: string }
+  | { t: 'settings'; settings: Partial<Settings> }
   | { t: 'start' }
   | { t: 'end' }
+  /** Starts a round of this mini game. */
+  | { t: 'play'; game: GameId }
+  /** Abandons the running round; nobody scores. */
+  | { t: 'stop' }
   // players
   | { t: 'readyUp' }
   | { t: 'leaveTeam' }
   | { t: 'kick'; playerId: string }
-  | { t: 'disband' };
+  | { t: 'disband' }
+  /** A move in the running mini game; its shape belongs to the game. */
+  | { t: 'input'; data: unknown };
 
 export type ServerMsg =
   /** Sent on connect: the client build the server is serving, so stale pages reload. */

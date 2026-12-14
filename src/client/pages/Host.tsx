@@ -1,7 +1,10 @@
+import { GAME_IDS, GAMES } from '../../shared/games/index.ts';
 import { PALETTE } from '../../shared/palette.ts';
 import type { HostView, LogEvent, TeamInfo } from '../../shared/protocol.ts';
+import { ordinal } from '../../shared/scoring.ts';
 import { store, useRoom, type Send } from '../net.ts';
-import { Field, Loading, Members, Offline, QR, ReadyBadge, TeamMark, Toast, allTeamsReady, joinLink } from '../ui.tsx';
+import { RoundBig } from '../round.tsx';
+import { Field, Loading, Members, Offline, QR, ReadyBadge, Scoreboard, TeamMark, Toast, allTeamsReady, joinLink } from '../ui.tsx';
 
 const KEY = 'party:host';
 
@@ -85,6 +88,7 @@ function Lobby({ v, send }: { v: HostView; send: Send }) {
   return (
     <>
       <NewTeamCard v={v} />
+      <PointsCard v={v} send={send} />
       <section class="card">
         <h2>Teams</h2>
         {v.teams.length === 0 && <div class="muted">No teams yet</div>}
@@ -111,21 +115,67 @@ function Lobby({ v, send }: { v: HostView; send: Send }) {
   );
 }
 
+/** Points for 1st, 2nd and 3rd; changes apply to rounds that finish afterwards. */
+function PointsCard({ v, send }: { v: HostView; send: Send }) {
+  const set = (i: number, x: string) => {
+    const points = [...v.settings.points] as HostView['settings']['points'];
+    points[i] = Number(x);
+    send({ t: 'settings', settings: { points } });
+  };
+  return (
+    <section class="card">
+      <h2>Points</h2>
+      <div class="points">
+        {v.settings.points.map((p, i) => (
+          <label key={i}>
+            {ordinal(i + 1)}
+            <Field value={String(p)} inputMode="numeric" onCommit={(x) => set(i, x)} />
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function GamePicker({ send }: { send: Send }) {
+  return (
+    <section class="card">
+      <h2>Next game</h2>
+      <div class="game-picker">
+        {GAME_IDS.map((id) => (
+          <button key={id} class="game-btn" onClick={() => send({ t: 'play', game: id })}>
+            <span class="game-icon">{GAMES[id].icon}</span>
+            <b>{GAMES[id].name}</b>
+            <span class="muted small">{GAMES[id].blurb}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Running({ v, send }: { v: HostView; send: Send }) {
+  const running = v.round && !v.round.result;
   return (
     <>
-      <section class="card">
-        <h2>Teams</h2>
-        <div class="team-rows">
-          {v.teams.map((t) => (
-            <div class="team-row" key={t.id} style={{ '--c': t.color }}>
-              <TeamMark team={t} size={38} />
-              <span class="grow team-name">{t.name}</span>
-              <TeamSub v={v} team={t} />
-            </div>
-          ))}
-        </div>
-      </section>
+      {v.round && <RoundBig v={v} r={v.round} />}
+      {running ? (
+        <button class="danger" onClick={() => confirm('Stop this round? Nobody scores.') && send({ t: 'stop' })}>
+          Stop round
+        </button>
+      ) : (
+        <>
+          <GamePicker send={send} />
+          {/* Results already show the totals. */}
+          {!v.round && (
+            <section class="card">
+              <h2>Scores</h2>
+              <Scoreboard v={v} />
+            </section>
+          )}
+          <PointsCard v={v} send={send} />
+        </>
+      )}
       <EventLog v={v} />
       <button class="danger" onClick={() => confirm('End the game?') && send({ t: 'end' })}>
         End game

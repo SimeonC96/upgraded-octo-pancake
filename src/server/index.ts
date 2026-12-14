@@ -76,6 +76,7 @@ async function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) 
 const hub = new Hub(PUBLIC_URL);
 const roomFor = (code: unknown) => hub.roomFor(code);
 
+setInterval(() => hub.tick(Date.now()), 100);
 setInterval(() => hub.sweep(Date.now()), 60_000);
 
 interface Client extends HubClient {

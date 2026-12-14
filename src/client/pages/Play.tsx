@@ -1,7 +1,8 @@
 import { useRef, useState } from 'preact/hooks';
 import type { PlayerView, TeamInfo, View } from '../../shared/protocol.ts';
 import { store, uploadPhoto, useRoom, type Send } from '../net.ts';
-import { Loading, Offline, PlayerMark, QR, TeamMark, Toast, allTeamsReady, cls, joinLink, teamReady } from '../ui.tsx';
+import { RoundPad } from '../round.tsx';
+import { Loading, Offline, PlayerMark, QR, Scoreboard, TeamMark, Toast, allTeamsReady, cls, joinLink, teamReady } from '../ui.tsx';
 
 type OnPhoto = (kind: 'team' | 'player', file: File) => void;
 
@@ -133,8 +134,10 @@ function Player({ v, send, onPhoto }: { v: PlayerView; send: Send; onPhoto: OnPh
           <LobbyReady v={v} team={team} send={send} />
           <TeamCard v={v} team={team} send={send} onPhoto={onPhoto} />
         </>
+      ) : v.round ? (
+        <RoundPad v={v} r={v.round} send={send} />
       ) : (
-        <div class="center muted">Game on</div>
+        <Scoreboard v={v} />
       )}
     </>
   );

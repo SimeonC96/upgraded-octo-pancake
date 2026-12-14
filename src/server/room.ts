@@ -1,8 +1,24 @@
+import { GAMES, isGameId, type GameId } from '../shared/games/index.ts';
 import { PALETTE } from '../shared/palette.ts';
-import type { ClientMsg, CommonView, LogEvent, Phase, ServerMsg, View } from '../shared/protocol.ts';
+import type { ClientMsg, CommonView, LogEvent, Phase, RoundView, ServerMsg, Settings, View } from '../shared/protocol.ts';
+import { DEFAULT_POINTS, MAX_PLACE_POINTS, ordinal, score, type Placing } from '../shared/scoring.ts';
+import { FACTORIES } from './games/index.ts';
+import type { Entrant, MiniGame } from './games/types.ts';
 
 const MAX_TEAMS = PALETTE.length;
 const LOG_LEN = 200;
+/** Countdown between the host picking a game and controls opening. */
+const COUNTDOWN_MS = 3_000;
+
+/** Uniform integer in [0, n), from the Web Crypto API. */
+const word = new Uint32Array(1);
+function randomInt(n: number): number {
+  const limit = Math.floor(0x1_0000_0000 / n) * n;
+  for (;;) {
+    crypto.getRandomValues(word);
+    if (word[0] < limit) return word[0] % n;
+  }
+}
 
 const shortId = () => crypto.randomUUID().slice(0, 8);
 
@@ -18,8 +34,19 @@ interface Team {
   name: string;
   color: string;
   captainId: string | null;
+  score: number;
   photo: Uint8Array | null;
   photoVer: number;
+}
+
+interface Round {
+  game: GameId;
+  n: number;
+  startsAt: number;
+  /** Teams taking part. */
+  teams: string[];
+  play: MiniGame;
+  result: Placing[] | null;
 }
 
 interface Player {
@@ -35,11 +62,28 @@ interface Player {
   ready: boolean;
 }
 
+/**
+ * Guards scoring against a game bug: drops unknown or repeated teams and empty groups, and puts any
+ * team the game left out last, tied. `scripts/check-games.ts` fails a game that needs this.
+ */
+function normalise(result: string[][], teams: string[]): string[][] {
+  const seen = new Set<string>();
+  const groups = result
+    .map((g) => (Array.isArray(g) ? g : []).filter((id) => teams.includes(id) && !seen.has(id) && seen.add(id)))
+    .filter((g) => g.length);
+  const missing = teams.filter((id) => !seen.has(id));
+  return missing.length ? [...groups, missing] : groups;
+}
+
 export class Room {
   readonly code: string;
   readonly hostToken = crypto.randomUUID();
   readonly joinUrl: string;
   phase: Phase = 'lobby';
+  settings: Settings = { points: [...DEFAULT_POINTS] };
+  /** The mini game being played or just finished; null between rounds. */
+  round: Round | null = null;
+  private rounds = 0;
   teams = new Map<string, Team>();
   players = new Map<string, Player>();
   peers = new Set<Peer>();
@@ -92,7 +136,15 @@ export class Room {
   private view(peer: Peer, common: CommonView): View {
     if (peer.role === 'host') return { ...common, role: 'host', events: this.events };
     if (peer.role === 'screen') return { ...common, role: 'screen' };
-    return { ...common, role: 'player', me: peer.playerId! };
+    const p = this.players.get(peer.playerId!)!;
+    const round = common.round && this.round ? { ...common.round, mine: this.round.play.mine(this.entrant(p)) } : common.round;
+    return { ...common, round: round as RoundView | null, role: 'player', me: p.id };
+  }
+
+  private roundView(): RoundView | null {
+    const r = this.round;
+    if (!r) return null;
+    return { game: r.game, n: r.n, startsAt: r.startsAt, result: r.result, state: r.play.state(), mine: null } as RoundView;
   }
 
   private common(): CommonView {
@@ -100,12 +152,15 @@ export class Room {
     return {
       code: this.code,
       phase: this.phase,
+      settings: this.settings,
+      round: this.roundView(),
       joinUrl: this.joinUrl,
       teams: [...this.teams.values()].map((t) => ({
         id: t.id,
         name: t.name,
         color: t.color,
         captainId: t.captainId,
+        score: t.score,
         photo: t.photo ? url('team', t.id, t.photoVer) : null,
       })),
       players: [...this.players.values()].map((p) => ({
@@ -160,16 +215,55 @@ export class Room {
         this.disband(t.id);
         return null;
       }
+      case 'settings': {
+        const points = m.settings?.points ?? this.settings.points;
+        const ok = Array.isArray(points) && points.length === 3 && points.every((x) => Number.isInteger(x) && x >= 0 && x <= MAX_PLACE_POINTS);
+        if (!ok) return `Points must be 0–${MAX_PLACE_POINTS}`;
+        this.settings = { points: [points[0], points[1], points[2]] };
+        return null;
+      }
       case 'start':
         if (this.phase !== 'lobby') return 'Game already started';
         if (!this.teams.size) return 'No teams yet';
         if (!this.allTeamsReady()) return 'Not all teams are ready';
         this.phase = 'playing';
+        this.round = null;
+        this.rounds = 0;
+        for (const t of this.teams.values()) t.score = 0;
         this.log('game', 'Game started');
+        return null;
+      case 'play': {
+        if (this.phase !== 'playing') return 'Game not running';
+        if (this.round && !this.round.result) return 'Round still running';
+        if (!isGameId(m.game)) return 'Unknown game';
+        const playing = [...this.teams.values()].filter((t) => [...this.players.values()].some((p) => p.teamId === t.id));
+        if (!playing.length) return 'No players';
+        const order = playing.map((t) => t.id);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = randomInt(i + 1);
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        const ids = new Set(order);
+        const startsAt = Date.now() + COUNTDOWN_MS;
+        const play = FACTORIES[m.game]({
+          teams: order,
+          players: () => [...this.players.values()].filter((p) => ids.has(p.teamId)).map((p) => this.entrant(p)),
+          startsAt,
+          rng: randomInt,
+        }) as MiniGame;
+        this.round = { game: m.game, n: ++this.rounds, startsAt, teams: order, play, result: null };
+        this.log('game', `${GAMES[m.game].name} started`);
+        return null;
+      }
+      case 'stop':
+        if (!this.round || this.round.result) return 'No round running';
+        this.log('game', `${GAMES[this.round.game].name} stopped`);
+        this.round = null;
         return null;
       case 'end':
         if (this.phase !== 'playing') return 'Game not running';
         this.phase = 'lobby';
+        this.round = null;
         for (const p of this.players.values()) p.ready = false;
         // Teams whose players all left mid-game go now, as they would have in the lobby.
         for (const t of [...this.teams.values()]) if (!t.captainId) this.teams.delete(t.id);
@@ -209,9 +303,46 @@ export class Room {
         this.log('team', `${p.name} disbanded ${team.name}`);
         this.disband(team.id);
         return null;
+      case 'input': {
+        const r = this.round;
+        const now = Date.now();
+        if (!r || r.result || now < r.startsAt) return null; // late or early taps are just dropped
+        const err = r.play.input(this.entrant(p), m.data, now);
+        this.settle();
+        return err;
+      }
       default:
         return null;
     }
+  }
+
+  // ── rounds ─────────────────────────────────────────────────
+
+  private entrant(p: Player): Entrant {
+    return { id: p.id, name: p.name, teamId: p.teamId, online: p.online > 0 };
+  }
+
+  /** Runs the round's timers; called every 100ms. */
+  tick(now: number) {
+    const r = this.round;
+    if (!r || r.result || now < r.startsAt) return;
+    if (r.play.tick(now)) this.changed();
+    this.settle();
+  }
+
+  /** Scores the round once its game reports a result. */
+  private settle() {
+    const r = this.round;
+    const result = r && !r.result ? r.play.result() : null;
+    if (!r || !result) return;
+    r.result = score(normalise(result, r.teams), this.settings.points);
+    for (const pl of r.result) {
+      const t = this.teams.get(pl.teamId);
+      if (t) t.score += pl.points;
+    }
+    const top = r.result.filter((pl) => pl.points > 0).map((pl) => `${ordinal(pl.place)} ${this.teams.get(pl.teamId)?.name} +${pl.points}`);
+    this.log('game', `${GAMES[r.game].name}: ${top.join(', ') || 'no points'}`);
+    this.changed();
   }
 
   // ── teams ──────────────────────────────────────────────────
@@ -240,7 +371,7 @@ export class Room {
     if (this.teams.size >= MAX_TEAMS) return `Max ${MAX_TEAMS} teams`;
     const used = new Set([...this.teams.values()].map((t) => t.color));
     const [, color] = PALETTE.find(([, hex]) => !used.has(hex))!;
-    const team: Team = { id: shortId(), name: tname, color, captainId: null, photo: null, photoVer: 0 };
+    const team: Team = { id: shortId(), name: tname, color, captainId: null, score: 0, photo: null, photoVer: 0 };
     this.teams.set(team.id, team);
     this.log('team', `${tname} created`);
     return this.join(name, team.id);
