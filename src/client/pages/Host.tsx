@@ -1,0 +1,155 @@
+import { PALETTE } from '../../shared/palette.ts';
+import type { HostView, LogEvent, TeamInfo } from '../../shared/protocol.ts';
+import { store, useRoom, type Send } from '../net.ts';
+import { Field, Loading, Members, Offline, QR, ReadyBadge, TeamMark, Toast, allTeamsReady, joinLink } from '../ui.tsx';
+
+const KEY = 'party:host';
+
+const EVENT_ICON: Record<LogEvent['kind'], string> = {
+  team: '👋',
+  host: '🛠️',
+  game: '🏁',
+};
+
+export function Host() {
+  const { view, status, toast, send } = useRoom(
+    () => {
+      try {
+        const { code, hostToken } = JSON.parse(store.get(KEY) ?? '');
+        return { t: 'host', code, hostToken };
+      } catch {
+        return { t: 'create' };
+      }
+    },
+    (m, send) => {
+      if (m.t === 'created') store.set(KEY, JSON.stringify({ code: m.code, hostToken: m.hostToken }));
+      else if (m.t === 'error' && m.code === 'room') {
+        store.del(KEY);
+        send({ t: 'create' });
+      }
+    },
+  );
+
+  if (!view || view.role !== 'host') return <Loading />;
+  return (
+    <div class="page host">
+      <Offline status={status} />
+      <header class="bar">
+        <span class="room">Room {view.code}</span>
+        <a class="button ghost small" href={`/screen?room=${view.code}`} target="_blank">
+          Main screen ↗
+        </a>
+      </header>
+      {view.phase === 'lobby' ? <Lobby v={view} send={send} /> : <Running v={view} send={send} />}
+      <Toast msg={toast} />
+    </div>
+  );
+}
+
+/** Room QR: scanning it creates a new team. Team QRs live on captains' phones and the main screen. */
+function NewTeamCard({ v }: { v: HostView }) {
+  return (
+    <section class="card join-card">
+      <QR url={joinLink(v)} size={140} />
+      <div>
+        <h2>New team</h2>
+        <div class="code">{v.code}</div>
+        <div class="muted small">{v.joinUrl.replace(/^https?:\/\//, '')}</div>
+      </div>
+    </section>
+  );
+}
+
+function TeamSub({ v, team }: { v: HostView; team: TeamInfo }) {
+  return (
+    <div class="team-sub">
+      <span class="members small">
+        <Members v={v} team={team} />
+      </span>
+      <ReadyBadge v={v} team={team} />
+    </div>
+  );
+}
+
+function Lobby({ v, send }: { v: HostView; send: Send }) {
+  const used = new Set(v.teams.map((t) => t.color));
+  const nextColor = (current: string) => {
+    const i = PALETTE.findIndex(([, hex]) => hex === current);
+    for (let k = 1; k < PALETTE.length; k++) {
+      const hex = PALETTE[(i + k) % PALETTE.length][1];
+      if (!used.has(hex)) return hex;
+    }
+    return current;
+  };
+
+  return (
+    <>
+      <NewTeamCard v={v} />
+      <section class="card">
+        <h2>Teams</h2>
+        {v.teams.length === 0 && <div class="muted">No teams yet</div>}
+        <div class="team-rows">
+          {v.teams.map((t) => (
+            <div class="team-row" key={t.id}>
+              <button class="swatch" style={{ background: t.color }} aria-label="Colour" onClick={() => send({ t: 'updateTeam', id: t.id, color: nextColor(t.color) })}>
+                {t.photo && <TeamMark team={t} size={34} />}
+              </button>
+              <Field class="grow" value={t.name} onCommit={(x) => send({ t: 'updateTeam', id: t.id, name: x })} />
+              <button class="icon" aria-label="Remove team" onClick={() => confirm(`Remove ${t.name} and its players?`) && send({ t: 'removeTeam', id: t.id })}>
+                ×
+              </button>
+              <TeamSub v={v} team={t} />
+            </div>
+          ))}
+        </div>
+      </section>
+      <EventLog v={v} />
+      <button class="primary big" disabled={!allTeamsReady(v)} onClick={() => send({ t: 'start' })}>
+        Start game
+      </button>
+    </>
+  );
+}
+
+function Running({ v, send }: { v: HostView; send: Send }) {
+  return (
+    <>
+      <section class="card">
+        <h2>Teams</h2>
+        <div class="team-rows">
+          {v.teams.map((t) => (
+            <div class="team-row" key={t.id} style={{ '--c': t.color }}>
+              <TeamMark team={t} size={38} />
+              <span class="grow team-name">{t.name}</span>
+              <TeamSub v={v} team={t} />
+            </div>
+          ))}
+        </div>
+      </section>
+      <EventLog v={v} />
+      <button class="danger" onClick={() => confirm('End the game?') && send({ t: 'end' })}>
+        End game
+      </button>
+    </>
+  );
+}
+
+/** Everything players have done, newest first. Only the host sees this. */
+function EventLog({ v }: { v: HostView }) {
+  const time = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour12: false });
+  return (
+    <section class="card">
+      <h2>Log</h2>
+      <ol class="event-log plain">
+        {[...v.events].reverse().map((e) => (
+          <li key={e.id} class={`ev-${e.kind}`}>
+            <span class="ev-time">{time(e.at)}</span>
+            <span class="ev-icon">{EVENT_ICON[e.kind]}</span>
+            <span class="ev-text">{e.text}</span>
+          </li>
+        ))}
+        {!v.events.length && <li class="muted">Nothing yet</li>}
+      </ol>
+    </section>
+  );
+}
