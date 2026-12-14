@@ -998,6 +998,7 @@ input:focus {
 .board-map .label {
   font-size: 8px;
   font-weight: 600;
+  dominant-baseline: central;
   fill: #1d1d1f;
   stroke: #f7f5ef;
   stroke-width: 3px;
@@ -1045,12 +1046,6 @@ input:focus {
 .board-big {
   display: grid;
   gap: 14px;
-}
-@media (min-width: 900px) {
-  .wide .board-big {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    align-items: start;
-  }
 }
 .screen .board-big {
   grid-template-columns: minmax(0, 1fr) 320px;
@@ -1144,10 +1139,7 @@ input:focus {
   border-radius: var(--radius);
   overflow: hidden;
 }
-.pad-map .board-map .label {
-  font-size: 6px;
-  stroke-width: 2.4px;
-}
+
 .pad-info {
   min-height: 1.4em;
 }

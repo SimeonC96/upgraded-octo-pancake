@@ -137,7 +137,6 @@ export function BoardPad({ v, board, send }: { v: PlayerView; board: BoardView; 
           plan={board.phase === 'move' ? t : undefined}
           choices={choices}
           onPick={(step) => move({ t: 'board', move: { step } })}
-          named={tip}
         />
       </div>
       <div class="row spread pad-info">
