@@ -9,6 +9,8 @@ import { Hub, type Client as HubClient } from './hub.ts';
 import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
 
 const PORT = Number(process.env.PORT ?? 4323);
+/** DEV=1 allows /dev rooms, where bot teams play every round with the tester. */
+const DEV = process.env.DEV === '1';
 const HOST = process.env.HOST ?? '0.0.0.0';
 const DIST = path.resolve(import.meta.dirname, '../../dist');
 const PUBLIC_URL = process.env.PUBLIC_URL ?? `http://${lanAddress()}:${PORT}`;
@@ -73,7 +75,7 @@ async function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) 
 
 // ── rooms ──────────────────────────────────────────────────────
 
-const hub = new Hub(PUBLIC_URL);
+const hub = new Hub(PUBLIC_URL, DEV);
 const roomFor = (code: unknown) => hub.roomFor(code);
 
 setInterval(() => hub.tick(Date.now()), 100);
@@ -163,4 +165,4 @@ setInterval(() => {
   }
 }, 20_000);
 
-server.listen(PORT, HOST, () => console.log(`party on http://${HOST}:${PORT} · players join at ${PUBLIC_URL}`));
+server.listen(PORT, HOST, () => console.log(`party${DEV ? ' (DEV)' : ''} on http://${HOST}:${PORT} · players join at ${PUBLIC_URL}`));

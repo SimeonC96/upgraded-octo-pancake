@@ -4,6 +4,7 @@ import type { HostView, LogEvent, TeamInfo } from '../../shared/protocol.ts';
 import { ordinal } from '../../shared/scoring.ts';
 import { store, useRoom, type Send } from '../net.ts';
 import { RoundBig } from '../round.tsx';
+import { Play } from './Play.tsx';
 import { Field, Loading, Members, Offline, QR, ReadyBadge, Scoreboard, TeamMark, Toast, allTeamsReady, joinLink } from '../ui.tsx';
 
 const KEY = 'party:host';
@@ -34,17 +35,38 @@ export function Host() {
   );
 
   if (!view || view.role !== 'host') return <Loading />;
-  return (
+  // Dev rooms: the tester's own phone sits beside the host page.
+  const tester = view.dev ? store.get(`party:player:${view.code}`) : null;
+  const page = (
     <div class="page host">
       <Offline status={status} />
       <header class="bar">
-        <span class="room">Room {view.code}</span>
-        <a class="button ghost small" href={`/screen?room=${view.code}`} target="_blank">
-          Main screen ↗
-        </a>
+        <span class="room">
+          Room {view.code}
+          {view.dev && <span class="dev-tag">DEV</span>}
+        </span>
+        <span class="row">
+          {view.dev && (
+            <a class="button ghost small" href="/dev">
+              New test
+            </a>
+          )}
+          <a class="button ghost small" href={`/screen?room=${view.code}`} target="_blank">
+            Main screen ↗
+          </a>
+        </span>
       </header>
       {view.phase === 'lobby' ? <Lobby v={view} send={send} /> : <Running v={view} send={send} />}
       <Toast msg={toast} />
+    </div>
+  );
+  if (!tester) return page;
+  return (
+    <div class="dev-layout">
+      {page}
+      <div class="dev-phone">
+        <Play code={view.code} />
+      </div>
     </div>
   );
 }

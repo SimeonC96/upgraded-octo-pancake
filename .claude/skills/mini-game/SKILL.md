@@ -85,12 +85,15 @@ npm run check                                              # types
 node --disable-warning=ExperimentalWarning scripts/check-games.ts <id>   # rules: plays the game with bots
 ./restart.sh                                               # rebuild + restart :4323 (leave it running)
 node scripts/round.mjs && node scripts/lobby.mjs           # a real round over WebSockets still scores
+node --disable-warning=ExperimentalWarning scripts/dev.mjs  # needs DEV=1: bots move in every game
 ```
 
 `check-games.ts` plays 1 team, 2×2 and uneven teams on a fake clock, throws junk input at it, and
 fails on a round that never ends or a result that misses or repeats a team.
 
-Then look at it. Seed a room and a round over WebSockets (copy the setup at the top of
+Then play it yourself: restart with `DEV=1 ./restart.sh` and open `/dev`. That starts a match for you
+against two bot teams (played through your `bot()`), with the host page and a 390×664 phone frame side
+by side; pick the game from the host's list. For screenshots, seed a room and a round over WebSockets (copy the setup at the top of
 `scripts/round.mjs`, then send `{t:'play', game:'<id>'}`), and screenshot while it runs:
 
 ```sh

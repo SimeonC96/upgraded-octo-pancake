@@ -60,6 +60,8 @@ interface Player {
   photo: Uint8Array | null;
   photoVer: number;
   ready: boolean;
+  /** Dev rooms: played by the server through each game's `bot()`. */
+  bot: boolean;
 }
 
 /**
@@ -79,6 +81,8 @@ export class Room {
   readonly code: string;
   readonly hostToken = crypto.randomUUID();
   readonly joinUrl: string;
+  /** A /dev room: bots allowed. */
+  readonly dev: boolean;
   phase: Phase = 'lobby';
   settings: Settings = { points: [...DEFAULT_POINTS] };
   /** The mini game being played or just finished; null between rounds. */
@@ -93,9 +97,10 @@ export class Room {
   private eventSeq = 0;
   private dirty = false;
 
-  constructor(code: string, joinUrl: string) {
+  constructor(code: string, joinUrl: string, dev = false) {
     this.code = code;
     this.joinUrl = joinUrl;
+    this.dev = dev;
   }
 
   // ── peers & views ──────────────────────────────────────────
@@ -154,6 +159,7 @@ export class Room {
       phase: this.phase,
       settings: this.settings,
       round: this.roundView(),
+      dev: this.dev,
       joinUrl: this.joinUrl,
       teams: [...this.teams.values()].map((t) => ({
         id: t.id,
@@ -167,7 +173,7 @@ export class Room {
         id: p.id,
         name: p.name,
         teamId: p.teamId,
-        online: p.online > 0,
+        online: p.online > 0 || p.bot,
         photo: p.photo ? url('player', p.id, p.photoVer) : null,
         ready: p.ready,
       })),
@@ -319,15 +325,45 @@ export class Room {
   // ── rounds ─────────────────────────────────────────────────
 
   private entrant(p: Player): Entrant {
-    return { id: p.id, name: p.name, teamId: p.teamId, online: p.online > 0 };
+    return { id: p.id, name: p.name, teamId: p.teamId, online: p.online > 0 || p.bot };
   }
 
   /** Runs the round's timers; called every 100ms. */
   tick(now: number) {
     const r = this.round;
     if (!r || r.result || now < r.startsAt) return;
-    if (r.play.tick(now)) this.changed();
+    let changed = r.play.tick(now);
+    if (this.dev) changed = this.runBots(r.play, now) || changed;
+    if (changed) this.changed();
     this.settle();
+  }
+
+  /** Dev rooms: every bot makes whatever move its game's `bot()` suggests. */
+  private runBots(play: MiniGame, now: number): boolean {
+    let moved = false;
+    for (const p of this.players.values()) {
+      if (!p.bot) continue;
+      const e = this.entrant(p);
+      const move = play.bot(e, now);
+      if (move === null || move === undefined) continue;
+      play.input(e, move, now);
+      moved = true;
+    }
+    return moved;
+  }
+
+  /** A started match for one tester: their team plus two bot teams, every round open to play. */
+  devSetup(): Player {
+    const me = this.newTeam('You', 'Testers') as Player;
+    for (const [name, size] of [['Bots', 2], ['Droids', 1]] as const) {
+      const first = this.newTeam(`${name} 1`, name) as Player;
+      const team = first.teamId;
+      first.bot = true;
+      for (let i = 2; i <= size; i++) (this.join(`${name} ${i}`, team) as Player).bot = true;
+    }
+    for (const p of this.players.values()) p.ready = true;
+    this.handle({ role: 'host', playerId: null, send: () => {} }, { t: 'start' });
+    return me;
   }
 
   /** Scores the round once its game reports a result. */
@@ -353,7 +389,7 @@ export class Room {
     if (!clean) return 'Enter your name';
     const team = this.teams.get(teamId);
     if (!team) return 'Team not found';
-    const p: Player = { id: shortId(), token: crypto.randomUUID(), name: clean, teamId, online: 0, photo: null, photoVer: 0, ready: false };
+    const p: Player = { id: shortId(), token: crypto.randomUUID(), name: clean, teamId, online: 0, photo: null, photoVer: 0, ready: false, bot: false };
     this.players.set(p.id, p);
     this.log('team', `${clean} joined ${team.name}`);
     this.fixCaptains();

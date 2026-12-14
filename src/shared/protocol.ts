@@ -59,6 +59,8 @@ export interface CommonView {
   phase: Phase;
   settings: Settings;
   round: RoundView | null;
+  /** A /dev room: bot teams play every round alongside the tester. */
+  dev: boolean;
   /** Where phones reach the server, e.g. http://192.168.0.10:4323. */
   joinUrl: string;
   teams: TeamInfo[];
@@ -85,7 +87,10 @@ export type View = HostView | ScreenView | PlayerView;
 
 export type ClientMsg =
   // connecting
-  | { t: 'create' }
+  /** `dev` (test scripts, DEV=1 servers only): a room whose bots play rounds. */
+  | { t: 'create'; dev?: boolean }
+  /** DEV=1 only: a started match with the tester's team and two bot teams. */
+  | { t: 'devStart' }
   | { t: 'host'; code: string; hostToken: string }
   | { t: 'watch'; code: string }
   | { t: 'resume'; code: string; token: string }
@@ -115,6 +120,7 @@ export type ServerMsg =
   /** Sent on connect: the client build the server is serving, so stale pages reload. */
   | { t: 'build'; id: string }
   | { t: 'created'; code: string; hostToken: string }
+  | { t: 'devStarted'; code: string; hostToken: string; token: string }
   | { t: 'joined'; token: string }
   | { t: 'state'; now: number; view: View }
   /** `room`: the room is gone; `token`: this phone's player is gone. */

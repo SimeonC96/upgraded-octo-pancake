@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import { Dev } from './pages/Dev.tsx';
 import { Home } from './pages/Home.tsx';
 import { Host } from './pages/Host.tsx';
 import { Play } from './pages/Play.tsx';
@@ -12,6 +13,7 @@ const team = params.get('team') ?? undefined;
 
 function App() {
   if (path === '/host') return <Host />;
+  if (path === '/dev') return <Dev />;
   if (path === '/screen' && code) return <Screen code={code} />;
   if (path === '/play' && code) return <Play code={code} team={team} />;
   return <Home />;

@@ -712,7 +712,8 @@ input:focus {
   height: 56px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.3);
-  margin-right: 56px;
+  /* room for half a runner at each end */
+  margin: 0 56px 0 22px;
 }
 .trail {
   position: absolute;
@@ -742,7 +743,7 @@ input:focus {
 }
 .screen .track {
   height: 90px;
-  margin-right: 80px;
+  margin: 0 80px 0 38px;
 }
 .screen .runner > * {
   /* TeamMark sizes itself inline; the TV needs it bigger */
@@ -788,4 +789,58 @@ input:focus {
 .tap-btn:not(:disabled):active {
   transform: scale(0.96);
   filter: brightness(1.15);
+}
+
+/* ── dev mode: host page with the tester's phone beside it ── */
+.dev-tag {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  vertical-align: middle;
+  background: #8e4ec6;
+  color: #fff;
+}
+.dev-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 24px;
+  align-items: start;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.dev-layout > .page {
+  max-width: none;
+  margin: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+/* a phone-sized frame, so pads are checked at the size they'll be played */
+.dev-phone {
+  position: sticky;
+  top: 16px;
+  margin-top: 16px;
+  height: 664px;
+  border: 2px dashed #8e4ec6;
+  border-radius: 24px;
+  overflow: hidden auto;
+  display: flex;
+}
+.dev-phone > .page.play {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+@media (max-width: 900px) {
+  .dev-layout {
+    grid-template-columns: 1fr;
+  }
+  .dev-phone {
+    position: static;
+    width: 390px;
+    max-width: 100%;
+    margin: 0 auto 24px;
+  }
 }

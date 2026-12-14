@@ -18,7 +18,11 @@ Once the match starts, the host picks a mini game for each round. The main scree
 
 To add a game, follow `.claude/skills/mini-game/SKILL.md`. Tap Race is the worked example.
 
+## Dev mode
+
+`DEV=1 ./restart.sh`, then open `/dev`. You get a match against two bot teams, with the host page and your phone side by side, and can play any listed game from the host's list.
+
 ## Checks
 
 - `node --disable-warning=ExperimentalWarning scripts/check-games.ts` plays every game with bots.
-- `node scripts/round.mjs` and `node scripts/lobby.mjs` check a scored round and the team flow against the running server.
+- `node scripts/round.mjs` and `node scripts/lobby.mjs` check a scored round and the team flow against the running server; `node --disable-warning=ExperimentalWarning scripts/dev.mjs` checks dev mode (needs `DEV=1`).

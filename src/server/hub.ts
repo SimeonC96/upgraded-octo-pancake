@@ -13,17 +13,20 @@ export interface Client extends Peer {
 export class Hub {
   readonly rooms = new Map<string, Room>();
   private joinUrl: string;
+  private dev: boolean;
 
-  constructor(joinUrl: string) {
+  constructor(joinUrl: string, dev = false) {
     this.joinUrl = joinUrl;
+    this.dev = dev;
   }
 
-  private createRoom(): Room {
+  /** Bots only in rooms that ask for them (`/dev`, test scripts), never in a host's real game. */
+  private createRoom(dev = false): Room {
     let code: string;
     do {
       code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
     } while (this.rooms.has(code));
-    const room = new Room(code, this.joinUrl);
+    const room = new Room(code, this.joinUrl, this.dev && dev);
     this.rooms.set(code, room);
     return room;
   }
@@ -63,9 +66,16 @@ export class Hub {
     const fail = (msg: string, code?: 'room' | 'token') => c.send({ t: 'error', msg, code });
     switch (m.t) {
       case 'create': {
-        const room = this.createRoom();
+        const room = this.createRoom(m.dev === true);
         c.send({ t: 'created', code: room.code, hostToken: room.hostToken });
         return this.bind(c, room, 'host');
+      }
+      case 'devStart': {
+        if (!this.dev) return fail('Dev mode is off');
+        const room = this.createRoom(true);
+        const me = room.devSetup();
+        c.send({ t: 'devStarted', code: room.code, hostToken: room.hostToken, token: me.token });
+        return;
       }
       case 'host': {
         const room = this.roomFor(m.code);
