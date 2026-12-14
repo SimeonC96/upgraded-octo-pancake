@@ -12,9 +12,20 @@ Open `/host` on the host computer. Players scan the room QR to create a team (th
 
 QR codes point at the LAN address. Set `PUBLIC_URL=http://<address>:4323 ./restart.sh` to use another one.
 
+## The board
+
+The match is played on a Tube map of Zones 1–2. Each team starts at its own home station. Every round, all captains roll at once, then pick a route stop by stop. Trains can't reverse between stations, but teams may change line at any junction. If a captain runs out of time, the route is finished at random. The main screen then replays every move, and whatever is at each team's last stop happens:
+
+- 🏠 Home and 🛒 Shop: buy items with points. 🎲 Double Dice rolls two dice, ⚡ Express adds 3 stops, and ☂️ Umbrella blocks the next trouble. Dice items are used on the next roll.
+- ⚠️ Trouble: a random event. 🚦 Miss a move, 🎫 lose 2 points, 🧳 lose an item, or ↩️ go back home.
+- ⭐ Bonus: +2 points.
+- 🎮 Game: a trial mini game is played this round.
+
+Each round then plays a versus mini game. Most points after the set number of rounds wins (default 8, set in the lobby). The host can skip the current phase.
+
 ## Mini games
 
-Once the match starts, the host picks a mini game for each round. The main screen and host page show it, and phones get the controls. Each round awards the host's points for 1st, 2nd and 3rd (default 3/2/1).
+The board starts the mini games. The main screen and host page show each game, and phones get the controls. Each game awards the host's points for 1st, 2nd and 3rd (default 3/2/1).
 
 Games come in two kinds:
 
@@ -25,11 +36,12 @@ To add a game, follow `.claude/skills/mini-game/SKILL.md`.
 
 ## Dev mode
 
-Open `/dev` for a match against two bot teams, with the host page and your phone side by side. You can play any game in the host's list. The whole match runs inside the page, so `/dev` also works on static hosting such as Vercel. Reloading starts a fresh match.
+Open `/dev` for a match against two bot teams, with the host page and your phone side by side. Bot captains move on the board too. While captains plan a move, you can also start any game from the host's list. The whole match runs inside the page, so `/dev` also works on static hosting such as Vercel. Reloading starts a fresh match.
 
 Real games need the Node server. `vercel.json` only routes the app's pages; it can't host rooms for several phones. `DEV=1` on the server lets test scripts make bot rooms (`scripts/dev.mjs`).
 
 ## Checks
 
 - `node --disable-warning=ExperimentalWarning scripts/check-games.ts` plays every game with bots.
-- `node scripts/round.mjs` and `node scripts/lobby.mjs` check a scored round and the team flow against the running server; `node --disable-warning=ExperimentalWarning scripts/dev.mjs` checks dev mode (needs `DEV=1`).
+- `node --disable-warning=ExperimentalWarning scripts/check-board.ts` plays whole board matches. It checks that routes follow the track, scores stay at 0 or above, and matches end. `scripts/check-map.ts` checks the map itself.
+- `node scripts/round.mjs` checks scored rounds and a board move, and `node scripts/lobby.mjs` checks the team flow, both against a running `DEV=1` server. `node --disable-warning=ExperimentalWarning scripts/dev.mjs` checks dev mode.

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { PlayerView, TeamInfo, View } from '../../shared/protocol.ts';
 import { store, uploadPhoto, useRoom, type Send } from '../net.ts';
+import { BoardPad } from '../board/Board.tsx';
 import { RoundPad } from '../round.tsx';
 import { Loading, Offline, PlayerMark, QR, Scoreboard, TeamMark, Toast, allTeamsReady, cls, joinLink, teamReady } from '../ui.tsx';
 
@@ -136,6 +137,8 @@ function Player({ v, send, onPhoto }: { v: PlayerView; send: Send; onPhoto: OnPh
         </>
       ) : v.round ? (
         <RoundPad v={v} r={v.round} send={send} />
+      ) : v.board ? (
+        <BoardPad v={v} board={v.board} send={send} />
       ) : (
         <Scoreboard v={v} />
       )}

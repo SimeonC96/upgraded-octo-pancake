@@ -1,7 +1,9 @@
-import { GAMES, isGameId, type GameId } from '../shared/games/index.ts';
+import { DEFAULT_ROUNDS } from '../shared/board/rules.ts';
+import { GAMES, GAME_IDS, isGameId, type GameId } from '../shared/games/index.ts';
 import { PALETTE } from '../shared/palette.ts';
 import type { ClientMsg, CommonView, LogEvent, Phase, RoundView, ServerMsg, Settings, View } from '../shared/protocol.ts';
 import { DEFAULT_POINTS, MAX_PLACE_POINTS, ordinal, score, type Placing } from '../shared/scoring.ts';
+import { Board } from './board.ts';
 import { FACTORIES } from './games/index.ts';
 import type { Entrant, MiniGame } from './games/types.ts';
 
@@ -12,6 +14,9 @@ const MAX_TEAMS = PALETTE.length;
 const LOG_LEN = 200;
 /** Countdown between the host picking a game and controls opening. */
 const COUNTDOWN_MS = 3_000;
+const MAX_ROUNDS = 30;
+/** A dev-picked round's results stay up this long, then the board comes back. */
+const EXTRA_RESULTS_MS = 7_000;
 
 /** Uniform integer in [0, n), from the Web Crypto API. */
 const word = new Uint32Array(1);
@@ -50,6 +55,10 @@ interface Round {
   teams: string[];
   play: MiniGame;
   result: Placing[] | null;
+  /** When it was scored. */
+  doneAt: number | null;
+  /** Started by the board (not picked in dev). */
+  board: boolean;
 }
 
 interface Player {
@@ -87,10 +96,14 @@ export class Room {
   /** A /dev room: bots allowed. */
   readonly dev: boolean;
   phase: Phase = 'lobby';
-  settings: Settings = { points: [...DEFAULT_POINTS] };
+  settings: Settings = { points: [...DEFAULT_POINTS], rounds: DEFAULT_ROUNDS };
   /** The mini game being played or just finished; null between rounds. */
   round: Round | null = null;
   private rounds = 0;
+  board: Board | null = null;
+  /** The last game of each kind the board played, so it doesn't repeat. */
+  private lastGame: Partial<Record<'versus' | 'trial', GameId>> = {};
+  private lastTick = 0;
   teams = new Map<string, Team>();
   players = new Map<string, Player>();
   peers = new Set<Peer>();
@@ -165,6 +178,7 @@ export class Room {
       phase: this.phase,
       settings: this.settings,
       round: this.roundView(),
+      board: this.board?.view() ?? null,
       dev: this.dev,
       joinUrl: this.joinUrl,
       teams: [...this.teams.values()].map((t) => ({
@@ -231,7 +245,10 @@ export class Room {
         const points = m.settings?.points ?? this.settings.points;
         const ok = Array.isArray(points) && points.length === 3 && points.every((x) => Number.isInteger(x) && x >= 0 && x <= MAX_PLACE_POINTS);
         if (!ok) return `Points must be 0–${MAX_PLACE_POINTS}`;
-        this.settings = { points: [points[0], points[1], points[2]] };
+        const rounds = m.settings?.rounds ?? this.settings.rounds;
+        if (!Number.isInteger(rounds) || rounds < 1 || rounds > MAX_ROUNDS) return `Rounds must be 1–${MAX_ROUNDS}`;
+        if (rounds !== this.settings.rounds && this.phase !== 'lobby') return 'Game already started';
+        this.settings = { points: [points[0], points[1], points[2]], rounds };
         return null;
       }
       case 'start':
@@ -242,31 +259,26 @@ export class Room {
         this.round = null;
         this.rounds = 0;
         for (const t of this.teams.values()) t.score = 0;
+        this.lastGame = {};
+        this.board = this.newBoard();
         this.log('game', 'Game started');
         return null;
-      case 'play': {
+      case 'play':
+        // Dev only: any mini game on demand, while captains plan a move or once the board is over.
         if (this.phase !== 'playing') return 'Game not running';
-        if (this.round && !this.round.result) return 'Round still running';
+        if (!this.dev) return 'Dev rooms only';
+        if (this.round && (!this.round.result || this.round.board)) return 'Round still running';
+        if (this.board && !['move', 'over'].includes(this.board.phase)) return 'Wait for the move phase';
         if (!isGameId(m.game)) return 'Unknown game';
-        const playing = [...this.teams.values()].filter((t) => [...this.players.values()].some((p) => p.teamId === t.id));
-        if (!playing.length) return 'No players';
-        const order = playing.map((t) => t.id);
-        for (let i = order.length - 1; i > 0; i--) {
-          const j = randomInt(i + 1);
-          [order[i], order[j]] = [order[j], order[i]];
+        return this.startRound(m.game, false);
+      case 'skip':
+        if (!this.board || this.board.phase === 'over') return 'Nothing to skip';
+        if (this.round && !this.round.board) {
+          if (!this.round.result) return 'Round still running';
+          this.round = null; // a dev round's results: skip those too
         }
-        const ids = new Set(order);
-        const startsAt = Date.now() + COUNTDOWN_MS;
-        const play = FACTORIES[m.game]({
-          teams: order,
-          players: () => [...this.players.values()].filter((p) => ids.has(p.teamId)).map((p) => this.entrant(p)),
-          startsAt,
-          rng: randomInt,
-        }) as MiniGame;
-        this.round = { game: m.game, n: ++this.rounds, startsAt, teams: order, play, result: null };
-        this.log('game', `${GAMES[m.game].name} started`);
+        this.board.skip(Date.now());
         return null;
-      }
       case 'stop':
         if (!this.round || this.round.result) return 'No round running';
         this.log('game', `${GAMES[this.round.game].name} stopped`);
@@ -276,6 +288,7 @@ export class Room {
         if (this.phase !== 'playing') return 'Game not running';
         this.phase = 'lobby';
         this.round = null;
+        this.board = null;
         for (const p of this.players.values()) p.ready = false;
         // Teams whose players all left mid-game go now, as they would have in the lobby.
         for (const t of [...this.teams.values()]) if (!t.captainId) this.teams.delete(t.id);
@@ -315,6 +328,10 @@ export class Room {
         this.log('team', `${p.name} disbanded ${team.name}`);
         this.disband(team.id);
         return null;
+      case 'board':
+        if (!this.board || (this.round && !this.round.result)) return null;
+        if (!captain) return 'Only the captain can do that';
+        return this.board.input(team.id, m.move, Date.now());
       case 'input': {
         const r = this.round;
         const now = Date.now();
@@ -334,14 +351,83 @@ export class Room {
     return { id: p.id, name: p.name, teamId: p.teamId, online: p.online > 0 || p.bot };
   }
 
-  /** Runs the round's timers; called every 100ms. */
+  /** Starts a round of this game for every team with players. */
+  private startRound(game: GameId, board: boolean): string | null {
+    const playing = [...this.teams.values()].filter((t) => [...this.players.values()].some((p) => p.teamId === t.id));
+    if (!playing.length) return 'No players';
+    const order = playing.map((t) => t.id);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const ids = new Set(order);
+    const startsAt = Date.now() + COUNTDOWN_MS;
+    const play = FACTORIES[game]({
+      teams: order,
+      players: () => [...this.players.values()].filter((p) => ids.has(p.teamId)).map((p) => this.entrant(p)),
+      startsAt,
+      rng: randomInt,
+    }) as MiniGame;
+    this.round = { game, n: ++this.rounds, startsAt, teams: order, play, result: null, doneAt: null, board };
+    this.log('game', `${GAMES[game].name} started`);
+    return null;
+  }
+
+  private newBoard(): Board {
+    const teamIds = [...this.teams.keys()];
+    return new Board(
+      teamIds,
+      this.settings.rounds,
+      {
+        rng: randomInt,
+        points: (id, delta) => {
+          const t = this.teams.get(id);
+          if (t) t.score = Math.max(0, t.score + delta);
+        },
+        score: (id) => this.teams.get(id)?.score ?? 0,
+        teamName: (id) => this.teams.get(id)?.name ?? 'A team',
+        log: (text) => this.log('game', text),
+        startGame: (kind) => {
+          const pool = GAME_IDS.filter((g) => GAMES[g].kind === kind);
+          const fresh = pool.filter((g) => g !== this.lastGame[kind]);
+          const choice = (fresh.length ? fresh : pool)[randomInt((fresh.length ? fresh : pool).length || 1)];
+          if (!choice) return false;
+          this.lastGame[kind] = choice;
+          return this.startRound(choice, true) === null;
+        },
+        gameStatus: () => (this.round?.board ? { doneAt: this.round.doneAt } : null),
+        clearGame: () => {
+          if (this.round?.board) this.round = null;
+        },
+      },
+      Date.now(),
+    );
+  }
+
+  /** Runs the board's and the round's timers; called every 100ms. */
   tick(now: number) {
+    const dt = this.lastTick ? now - this.lastTick : 0;
+    this.lastTick = now;
+    let changed = false;
     const r = this.round;
-    if (!r || r.result || now < r.startsAt) return;
-    let changed = r.play.tick(now);
-    if (this.dev) changed = this.runBots(r.play, now) || changed;
+    if (r && !r.board) {
+      // A dev-picked round holds the board, then clears itself once its results have been up a while.
+      this.board?.shift(dt);
+      if (r.doneAt !== null && now >= r.doneAt + EXTRA_RESULTS_MS) {
+        this.round = null;
+        changed = true;
+      }
+    } else if (this.board) {
+      if (this.dev) for (const t of this.teams.values()) if (t.captainId && this.players.get(t.captainId)?.bot) changed = this.board.bot(t.id, now) || changed;
+      changed = this.board.tick(now) || changed;
+    }
+    const live = this.round;
+    if (live && !live.result && now >= live.startsAt) {
+      changed = live.play.tick(now) || changed;
+      if (this.dev) changed = this.runBots(live.play, now) || changed;
+      this.settle();
+    }
     if (changed) this.changed();
-    this.settle();
   }
 
   /** Dev rooms: every bot makes whatever move its game's `bot()` suggests. */
@@ -378,6 +464,7 @@ export class Room {
     const result = r && !r.result ? r.play.result() : null;
     if (!r || !result) return;
     r.result = score(normalise(result, r.teams), this.settings.points);
+    r.doneAt = Date.now();
     for (const pl of r.result) {
       const t = this.teams.get(pl.teamId);
       if (t) t.score += pl.points;

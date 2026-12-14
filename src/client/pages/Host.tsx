@@ -3,9 +3,10 @@ import { PALETTE } from '../../shared/palette.ts';
 import type { HostView, LogEvent, TeamInfo } from '../../shared/protocol.ts';
 import { ordinal } from '../../shared/scoring.ts';
 import { isLocal, store, useRoom, type Send } from '../net.ts';
+import { BoardBig } from '../board/Board.tsx';
 import { RoundBig } from '../round.tsx';
 import { Play } from './Play.tsx';
-import { Field, Loading, Members, Offline, QR, ReadyBadge, Scoreboard, TeamMark, Toast, allTeamsReady, joinLink } from '../ui.tsx';
+import { Field, Loading, Members, Offline, QR, ReadyBadge, Scoreboard, TeamMark, Toast, allTeamsReady, cls, joinLink } from '../ui.tsx';
 
 const KEY = 'party:host';
 
@@ -38,7 +39,7 @@ export function Host() {
   // Dev rooms: the tester's own phone sits beside the host page.
   const tester = view.dev ? store.get(`party:player:${view.code}`) : null;
   const page = (
-    <div class="page host">
+    <div class={cls('page host', view.phase === 'playing' && 'wide')}>
       <Offline status={status} />
       <header class="bar">
         <span class="room">
@@ -113,7 +114,7 @@ function Lobby({ v, send }: { v: HostView; send: Send }) {
   return (
     <>
       <NewTeamCard v={v} />
-      <PointsCard v={v} send={send} />
+      <SettingsCard v={v} send={send} />
       <section class="card">
         <h2>Teams</h2>
         {v.teams.length === 0 && <div class="muted">No teams yet</div>}
@@ -140,8 +141,8 @@ function Lobby({ v, send }: { v: HostView; send: Send }) {
   );
 }
 
-/** Points for 1st, 2nd and 3rd; changes apply to rounds that finish afterwards. */
-function PointsCard({ v, send }: { v: HostView; send: Send }) {
+/** Mini game points for 1st, 2nd and 3rd (they apply to rounds that finish afterwards), and board rounds before the start. */
+function SettingsCard({ v, send }: { v: HostView; send: Send }) {
   const set = (i: number, x: string) => {
     const points = [...v.settings.points] as HostView['settings']['points'];
     points[i] = Number(x);
@@ -149,7 +150,7 @@ function PointsCard({ v, send }: { v: HostView; send: Send }) {
   };
   return (
     <section class="card">
-      <h2>Points</h2>
+      <h2>Settings</h2>
       <div class="points">
         {v.settings.points.map((p, i) => (
           <label key={i}>
@@ -157,6 +158,12 @@ function PointsCard({ v, send }: { v: HostView; send: Send }) {
             <Field value={String(p)} inputMode="numeric" onCommit={(x) => set(i, x)} />
           </label>
         ))}
+        {v.phase === 'lobby' && (
+          <label>
+            Rounds
+            <Field value={String(v.settings.rounds)} inputMode="numeric" onCommit={(x) => send({ t: 'settings', settings: { rounds: Number(x) } })} />
+          </label>
+        )}
       </div>
     </section>
   );
@@ -184,26 +191,26 @@ function GamePicker({ send }: { send: Send }) {
 
 function Running({ v, send }: { v: HostView; send: Send }) {
   const running = v.round && !v.round.result;
+  const board = v.board;
+  // Dev: any mini game on demand while captains plan, or once the board is done.
+  const picker = v.dev && !v.round && (!board || board.phase === 'move' || board.phase === 'over');
   return (
     <>
-      {v.round && <RoundBig v={v} r={v.round} />}
-      {running ? (
-        <button class="danger" onClick={() => confirm('Stop this round? Nobody scores.') && send({ t: 'stop' })}>
-          Stop round
-        </button>
-      ) : (
-        <>
-          <GamePicker send={send} />
-          {/* Results already show the totals. */}
-          {!v.round && (
-            <section class="card">
-              <h2>Scores</h2>
-              <Scoreboard v={v} />
-            </section>
-          )}
-          <PointsCard v={v} send={send} />
-        </>
-      )}
+      {v.round ? <RoundBig v={v} r={v.round} /> : board ? <BoardBig v={v} board={board} /> : <Scoreboard v={v} big />}
+      <div class="row">
+        {running && (
+          <button class="danger grow" onClick={() => confirm('Stop this round? Nobody scores.') && send({ t: 'stop' })}>
+            Stop round
+          </button>
+        )}
+        {board && board.phase !== 'over' && !running && (
+          <button class="ghost grow" onClick={() => send({ t: 'skip' })}>
+            Skip ⏭
+          </button>
+        )}
+      </div>
+      {picker && <GamePicker send={send} />}
+      <SettingsCard v={v} send={send} />
       <EventLog v={v} />
       <button class="danger" onClick={() => confirm('End the game?') && send({ t: 'end' })}>
         End game

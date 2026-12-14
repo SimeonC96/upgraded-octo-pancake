@@ -5,15 +5,18 @@ description: Build or change a mini game in the upgraded-octo-pancake party game
 
 # Mini games for upgraded-octo-pancake
 
-A match is a run of rounds. The host picks a game; for each round the room:
+A match is a board game on the Tube map (`src/shared/board/`, `src/server/board.ts`). After every
+board move the board starts a random **versus** game for everyone (never the same one twice in a row),
+then a random **trial** game if any team stopped on a 🎮 game station. Any new game joins those pools by
+its kind automatically. For each game the room:
 
 1. builds the game with the teams that have players, opens controls after a 3s countdown,
 2. ticks it every 100ms and routes each phone's `{t:'input', data}` to it,
 3. when the game returns a result (teams best first, ties grouped), turns places into points using
    the host's 1st/2nd/3rd setting (`src/shared/scoring.ts`), adds them to team scores, shows results.
 
-All of that — countdown, results, scoreboard, points, stop — lives in `src/server/room.ts` and
-`src/client/round.tsx`. A game supplies only its rules and views, so adding one never touches those files.
+All of that — countdown, results, scoreboard, points, stop, handing back to the board — lives in
+`src/server/room.ts` and `src/client/round.tsx`. A game supplies only its rules and views, so adding one never touches those files.
 
 ## First, pick the kind
 
@@ -118,21 +121,24 @@ Run all of these; each catches something the others don't.
 ```sh
 npm run check                                                            # types
 node --disable-warning=ExperimentalWarning scripts/check-games.ts <id>   # plays it with bots: ends, ranks every team once, survives junk input
-DEV=1 ./restart.sh                                                       # rebuild + restart :4323 (leave it running)
-node --disable-warning=ExperimentalWarning scripts/dev.mjs               # bots move in every game
-node scripts/round.mjs && node scripts/lobby.mjs                         # real rounds still score over WebSockets
+node --disable-warning=ExperimentalWarning scripts/check-board.ts        # the board still runs whole matches
+npm run build && DEV=1 PORT=4398 node --disable-warning=ExperimentalWarning src/server/index.ts &   # a scratch server; stop it after
+node --disable-warning=ExperimentalWarning scripts/dev.mjs ws://localhost:4398/ws   # bots move in every game
+node scripts/round.mjs ws://localhost:4398/ws && node scripts/lobby.mjs ws://localhost:4398/ws   # rounds score over WebSockets
 ```
 
 Then play it: open `/dev` — a match for you against two bot teams, the host page beside a 390×664
 phone frame, all running inside the page (so it also works on the Vercel deploy) — and pick the game
-from the host's list. Game code must therefore stay browser-safe: no `node:` imports under
+from the host's list (dev only, shown while captains plan a move). Serve `dist` for it with
+`npx vite preview --port 4399` and stop that afterwards; this repo deploys straight to prod rather than
+keeping a local server. Game code must therefore stay browser-safe: no `node:` imports under
 `src/server/games/`, `room.ts` or `hub.ts`. Screenshot it the same way (give parallel
 runs different `SHOT_PORT`s):
 
 ```sh
 SHOT_JS="[...document.querySelectorAll('.game-btn')].find(b => b.textContent.includes('<Name>')).click(); new Promise(r => setTimeout(r, 5000))" \
   SHOT_EVAL="[document.querySelector('.dev-phone').scrollHeight, document.querySelector('.dev-phone').clientHeight]" \
-  node scripts/shot.mjs http://localhost:4323/dev dev.png 1280 800 ".dev-phone .page.play"
+  node scripts/shot.mjs http://localhost:4399/dev dev.png 1280 800 ".dev-phone .page.play"
 ```
 
 `SHOT_EVAL` must print two equal numbers (the phone doesn't scroll). For a trial, extend `SHOT_JS` to

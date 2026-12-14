@@ -1,14 +1,17 @@
+import type { BoardMove, BoardView } from './board/rules.ts';
 import type { GameId, GameViews } from './games/index.ts';
 import type { PlacePoints, Placing } from './scoring.ts';
 
 export type { GameId, PlacePoints, Placing };
 
-/** `lobby` while teams form; `playing` once the host starts: rounds of mini games, one after another. */
+/** `lobby` while teams form; `playing` once the host starts: the board, with mini games between moves. */
 export type Phase = 'lobby' | 'playing';
 
 export interface Settings {
   /** Points a mini game awards for 1st, 2nd and 3rd. */
   points: PlacePoints;
+  /** Board rounds in a match. */
+  rounds: number;
 }
 
 export interface TeamInfo {
@@ -59,6 +62,8 @@ export interface CommonView {
   phase: Phase;
   settings: Settings;
   round: RoundView | null;
+  /** The board while playing. */
+  board: BoardView | null;
   /** A /dev room: bot teams play every round alongside the tester. */
   dev: boolean;
   /** Where phones reach the server, e.g. http://192.168.0.10:4323. */
@@ -108,13 +113,17 @@ export type ClientMsg =
   | { t: 'play'; game: GameId }
   /** Abandons the running round; nobody scores. */
   | { t: 'stop' }
+  /** Ends the board's current phase now. */
+  | { t: 'skip' }
   // players
   | { t: 'readyUp' }
   | { t: 'leaveTeam' }
   | { t: 'kick'; playerId: string }
   | { t: 'disband' }
   /** A move in the running mini game; its shape belongs to the game. */
-  | { t: 'input'; data: unknown };
+  | { t: 'input'; data: unknown }
+  /** A captain's move on the board. */
+  | { t: 'board'; move: BoardMove };
 
 export type ServerMsg =
   /** Sent on connect: the client build the server is serving, so stale pages reload. */

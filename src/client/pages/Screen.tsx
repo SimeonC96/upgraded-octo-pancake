@@ -1,10 +1,11 @@
 import { useState } from 'preact/hooks';
 import type { ScreenView } from '../../shared/protocol.ts';
 import { useRoom } from '../net.ts';
+import { BoardBig } from '../board/Board.tsx';
 import { RoundBig } from '../round.tsx';
 import { Loading, Members, Offline, QR, ReadyBadge, Scoreboard, TeamMark, joinLink } from '../ui.tsx';
 
-/** The big shared screen: room QR and every team's QR in the lobby; the round or the scores during the game. */
+/** The big shared screen: room QR and every team's QR in the lobby; then the board, or the mini game being played. */
 export function Screen({ code }: { code: string }) {
   const [gone, setGone] = useState(false);
   const { view, status } = useRoom(
@@ -19,7 +20,15 @@ export function Screen({ code }: { code: string }) {
   return (
     <div class="screen">
       <Offline status={status} />
-      {view.phase === 'lobby' ? <ScreenLobby v={view} /> : view.round ? <RoundBig v={view} r={view.round} /> : <Scoreboard v={view} big />}
+      {view.phase === 'lobby' ? (
+        <ScreenLobby v={view} />
+      ) : view.round ? (
+        <RoundBig v={view} r={view.round} />
+      ) : view.board ? (
+        <BoardBig v={view} board={view.board} />
+      ) : (
+        <Scoreboard v={view} big />
+      )}
     </div>
   );
 }

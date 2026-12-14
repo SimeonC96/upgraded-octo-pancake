@@ -1,5 +1,5 @@
-// Plays a Tap Race round (versus) and a Target Rush round (trial) over WebSockets against a running server and checks the points it awards:
-//   node scripts/round.mjs [ws://localhost:4323/ws]
+// Plays a Tap Race round (versus) and a Target Rush round (trial) over WebSockets against a running DEV=1 server and checks
+// the points it awards, then a board move:   node scripts/round.mjs [ws://localhost:4323/ws]
 import WebSocket from 'ws';
 import assert from 'node:assert/strict';
 
@@ -33,7 +33,7 @@ function client() {
 
 const host = client();
 await host.open;
-host.send({ t: 'create' });
+host.send({ t: 'create', dev: true }); // only dev rooms pick games by hand
 const { code } = await host.next((m) => m.t === 'created');
 
 async function captain(name, teamName) {
@@ -112,6 +112,32 @@ assert.deepEqual(
   [[team('Fast'), 1, 5], [team('Slow'), 2, 3]],
 );
 assert.equal(v.teams.find((t) => t.name === 'Fast').score, 10);
+
+// The board: only captains move; a route follows the track for exactly the roll; skip ends the move phase.
+const { nextStops } = await import('../src/shared/board/map.ts');
+v = await host.state((v) => v.board?.phase === 'move');
+assert.equal(v.board.round, 1);
+const mine = (v) => v.board.teams.find((t) => t.teamId === team('Fast'));
+fast.send({ t: 'board', move: { roll: true } });
+v = await host.state((v) => mine(v).dice);
+const { stops, at: start } = mine(v);
+assert.ok(stops >= 1 && stops <= 6);
+for (let i = 0; i < stops; i++) {
+  const t = mine(v);
+  const tip = t.path.at(-1) ?? t.at;
+  const prev = t.path.length >= 2 ? t.path.at(-2) : t.path.length ? t.at : null;
+  fast.send({ t: 'board', move: { step: nextStops(tip, prev)[0].to } });
+  v = await host.state((v) => mine(v).path.length === i + 1);
+}
+fast.send({ t: 'board', move: { step: 'nowhere' } });
+fast.send({ t: 'board', move: { go: true } });
+v = await host.state((v) => mine(v).ready);
+assert.equal(mine(v).path.length, stops, 'route as long as the roll');
+host.send({ t: 'skip' });
+v = await host.state((v) => v.board.phase === 'travel');
+assert.equal(mine(v).at, mine(v).path.at(-1), 'moved to the end of the route');
+assert.equal(v.board.travel.from[team('Fast')], start);
+assert.equal(v.board.teams.find((t) => t.teamId === team('Slow')).path.length, v.board.teams.find((t) => t.teamId === team('Slow')).stops, 'timed-out teams move anyway');
 
 for (const c of [host, fast, slow]) c.close();
 console.log('round ok');
