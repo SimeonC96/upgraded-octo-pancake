@@ -166,7 +166,10 @@ function GamePicker({ send }: { send: Send }) {
       <div class="game-picker">
         {GAME_IDS.map((id) => (
           <button key={id} class="game-btn" onClick={() => send({ t: 'play', game: id })}>
-            <span class="game-icon">{GAMES[id].icon}</span>
+            <span class="row spread game-top">
+              <span class="game-icon">{GAMES[id].icon}</span>
+              <span class="game-kind">{GAMES[id].kind === 'trial' ? 'Trial' : 'Versus'}</span>
+            </span>
             <b>{GAMES[id].name}</b>
             <span class="muted small">{GAMES[id].blurb}</span>
           </button>

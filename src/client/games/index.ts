@@ -1,8 +1,10 @@
 import type { GameId } from '../../shared/games/index.ts';
 import { TapRace } from './TapRace.tsx';
+import { TargetRush } from './TargetRush.tsx';
 import type { ClientGame } from './types.ts';
 
-/** How each mini game draws itself: `Big` on the shared screens, `Pad` on phones. */
+/** How each mini game draws itself: `Big` on the shared screens, `Pad` on phones (trial games get both from `trialClient`). */
 export const CLIENT_GAMES: { [K in GameId]: ClientGame<K> } = {
   taprace: TapRace,
+  targetrush: TargetRush,
 };

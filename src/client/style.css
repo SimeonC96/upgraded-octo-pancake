@@ -844,3 +844,143 @@ input:focus {
     margin: 0 auto 24px;
   }
 }
+
+.game-top {
+  width: 100%;
+}
+.game-kind {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+/* ── trial games: leaderboard on the big screen, start → run → result on phones ── */
+.trial {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.trial .game-clock {
+  align-self: flex-end;
+}
+.trial-team {
+  display: grid;
+  grid-template-columns: 1.6em auto 1fr auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border-left: 6px solid var(--c);
+}
+.trial-rank {
+  font-weight: 800;
+  color: var(--muted);
+}
+.trial-name {
+  font-weight: 800;
+  font-size: 1.2rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trial-score {
+  font-weight: 900;
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+.trial-players {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 0.95rem;
+}
+.trial-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.trial-player b {
+  font-variant-numeric: tabular-nums;
+}
+.trial-player.live b {
+  color: var(--accent);
+}
+.screen .trial-team {
+  padding: 18px 24px;
+}
+.screen .trial-name {
+  font-size: 2rem;
+}
+.screen .trial-score {
+  font-size: 2.4rem;
+}
+.screen .trial-players {
+  font-size: 1.4rem;
+}
+
+.trial-pad {
+  justify-content: center;
+}
+.trial-best {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.trial-best b {
+  font-size: 3.4rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.start-btn {
+  min-height: 180px;
+  border-radius: 28px;
+  border: 0;
+  background: var(--accent);
+  color: #26001a;
+  font-size: 3rem;
+  font-weight: 900;
+}
+
+/* ── Target Rush ── */
+.target-hud {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+.arena {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 20px;
+  background: rgba(0, 0, 0, 0.3);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.target {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 0;
+  background: radial-gradient(circle, #fff 0 18%, var(--accent) 19% 42%, #fff 43% 58%, var(--accent) 59%);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.15);
+  animation: pop 0.12s ease-out;
+  touch-action: none;
+}
+.target:not(:disabled):active {
+  transform: translate(-50%, -50%) scale(0.92);
+}
+@keyframes pop {
+  from {
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+}

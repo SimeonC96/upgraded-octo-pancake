@@ -16,7 +16,12 @@ QR codes point at the LAN address. Set `PUBLIC_URL=http://<address>:4323 ./resta
 
 Once the match starts, the host picks a mini game for each round. The main screen and host page show it, and phones get the controls. Each round awards the host's points for 1st, 2nd and 3rd (default 3/2/1).
 
-To add a game, follow `.claude/skills/mini-game/SKILL.md`. Tap Race is the worked example.
+Games come in two kinds:
+
+- **Versus**: every team plays live at once. Example: Tap Race.
+- **Trial**: each player does their own timed or scored run while the round is open, and teams rank by their players' bests. Example: Target Rush.
+
+To add a game, follow `.claude/skills/mini-game/SKILL.md`.
 
 ## Dev mode
 

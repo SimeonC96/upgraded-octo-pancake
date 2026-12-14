@@ -1,4 +1,4 @@
-// Plays a Tap Race round over WebSockets against a running server and checks the points it awards:
+// Plays a Tap Race round (versus) and a Target Rush round (trial) over WebSockets against a running server and checks the points it awards:
 //   node scripts/round.mjs [ws://localhost:4323/ws]
 import WebSocket from 'ws';
 import assert from 'node:assert/strict';
@@ -93,6 +93,25 @@ await host.state((v) => v.round && !v.round.result);
 host.send({ t: 'stop' });
 v = await host.state((v) => v.round === null);
 assert.deepEqual(v.teams.map((t) => t.score).sort(), [3, 5]);
+
+// A trial: both teams do their two Target Rush runs; quicker hits win, and the round ends once everyone is done.
+host.send({ t: 'play', game: 'targetrush' });
+v = await host.state((v) => v.round?.game === 'targetrush' && !v.round.result);
+await wait(v.round.startsAt - Date.now() + 100);
+const run = async (c, gap) => {
+  c.send({ t: 'input', data: { start: true } });
+  for (let i = 0; i < 10; i++) {
+    await wait(gap);
+    c.send({ t: 'input', data: { move: { hit: i } } });
+  }
+};
+for (let k = 0; k < 2; k++) await Promise.all([run(fast, 20), run(slow, 60)]);
+v = await host.state((v) => v.round?.result, 5000);
+assert.deepEqual(
+  v.round.result.map((p) => [p.teamId, p.place, p.points]),
+  [[team('Fast'), 1, 5], [team('Slow'), 2, 3]],
+);
+assert.equal(v.teams.find((t) => t.name === 'Fast').score, 10);
 
 for (const c of [host, fast, slow]) c.close();
 console.log('round ok');

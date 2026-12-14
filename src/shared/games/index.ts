@@ -1,4 +1,6 @@
 import type { TapRaceMine, TapRaceState } from './taprace.ts';
+import type { TargetRunView } from './targetrush.ts';
+import type { ScoreFormat, TrialMine, TrialState } from '../trial.ts';
 
 /**
  * Every mini game. Adding one: see .claude/skills/mini-game/SKILL.md.
@@ -6,12 +8,27 @@ import type { TapRaceMine, TapRaceState } from './taprace.ts';
  */
 export interface GameViews {
   taprace: { state: TapRaceState; mine: TapRaceMine };
+  targetrush: { state: TrialState; mine: TrialMine<TargetRunView> };
 }
 
 export type GameId = keyof GameViews;
 
-export const GAMES: Record<GameId, { name: string; icon: string; blurb: string }> = {
-  taprace: { name: 'Tap Race', icon: '👆', blurb: 'Tap to race your team to the finish' },
+interface MetaBase {
+  name: string;
+  icon: string;
+  /** One short line: the host's picker and the phones' countdown. */
+  blurb: string;
+}
+
+/**
+ * `versus`: every team plays at once, live against each other.
+ * `trial`: each player does their own run while the round is open; `better` says which way scores win.
+ */
+export type GameMeta = MetaBase & ({ kind: 'versus' } | { kind: 'trial'; better: 'lower' | 'higher'; format: ScoreFormat });
+
+export const GAMES: Record<GameId, GameMeta> = {
+  taprace: { kind: 'versus', name: 'Tap Race', icon: '👆', blurb: 'Tap to race your team to the finish' },
+  targetrush: { kind: 'trial', name: 'Target Rush', icon: '🎯', blurb: 'Hit 10 targets fast; misses cost time', better: 'lower', format: 'time' },
 };
 
 export const GAME_IDS = Object.keys(GAMES) as GameId[];
