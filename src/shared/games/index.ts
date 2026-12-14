@@ -1,3 +1,4 @@
+import type { SplashtoonMine, SplashtoonState } from './splashtoon.ts';
 import type { TapRaceMine, TapRaceState } from './taprace.ts';
 import type { TargetRunView } from './targetrush.ts';
 import type { ScoreFormat, TrialMine, TrialState } from '../trial.ts';
@@ -8,6 +9,7 @@ import type { ScoreFormat, TrialMine, TrialState } from '../trial.ts';
  */
 export interface GameViews {
   taprace: { state: TapRaceState; mine: TapRaceMine };
+  splashtoon: { state: SplashtoonState; mine: SplashtoonMine };
   targetrush: { state: TrialState; mine: TrialMine<TargetRunView> };
 }
 
@@ -28,6 +30,7 @@ export type GameMeta = MetaBase & ({ kind: 'versus' } | { kind: 'trial'; better:
 
 export const GAMES: Record<GameId, GameMeta> = {
   taprace: { kind: 'versus', name: 'Tap Race', icon: '👆', blurb: 'Tap to race your team to the finish' },
+  splashtoon: { kind: 'versus', name: 'Splashtoon', icon: '💦', blurb: 'Tap to mark turf; most ground wins' },
   targetrush: { kind: 'trial', name: 'Target Rush', icon: '🎯', blurb: 'Hit 10 targets fast; misses cost time', better: 'lower', format: 'time' },
 };
 

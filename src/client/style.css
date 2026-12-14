@@ -1196,3 +1196,51 @@ input:focus {
   font-weight: 700;
   color: var(--accent);
 }
+
+/* ── Splashtoon ── */
+.splash-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  flex: 1;
+  min-height: 0;
+}
+.splash-grid i {
+  background: var(--card);
+  border-radius: 6px;
+  touch-action: none;
+  transition: background 0.15s;
+}
+.splash-pad {
+  gap: 8px;
+}
+.splashtoon .splash-main {
+  display: flex;
+  gap: 24px;
+  align-items: stretch;
+}
+.splashtoon .splash-grid {
+  width: 320px;
+  aspect-ratio: 6 / 8;
+  flex: none;
+}
+.splash-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+.splash-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-left: 6px solid var(--c);
+  padding-left: 8px;
+}
+.splash-row b {
+  margin-left: auto;
+  font-size: 1.4rem;
+}
+.screen .splashtoon .splash-grid {
+  width: 480px;
+}
