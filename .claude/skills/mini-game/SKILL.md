@@ -124,7 +124,9 @@ node scripts/round.mjs && node scripts/lobby.mjs                         # real 
 ```
 
 Then play it: open `/dev` — a match for you against two bot teams, the host page beside a 390×664
-phone frame — and pick the game from the host's list. Screenshot it the same way (give parallel
+phone frame, all running inside the page (so it also works on the Vercel deploy) — and pick the game
+from the host's list. Game code must therefore stay browser-safe: no `node:` imports under
+`src/server/games/`, `room.ts` or `hub.ts`. Screenshot it the same way (give parallel
 runs different `SHOT_PORT`s):
 
 ```sh

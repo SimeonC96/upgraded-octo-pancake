@@ -7,8 +7,18 @@ let build: string | null = null;
 /** Server clock, estimated from the timestamp on each state message. */
 export const serverNow = () => Date.now() + offset;
 
+/** /dev runs the game inside the page (src/client/local.ts) instead of talking to a server. */
+let LOCAL = false;
+export const isLocal = () => LOCAL;
+/** Call before anything connects. Also keeps saved logins in memory, so /dev never clobbers a real host's. */
+export function enableLocal() {
+  LOCAL = true;
+}
+const memory = new Map<string, string>();
+
 export const store = {
   get(k: string): string | null {
+    if (LOCAL) return memory.get(k) ?? null;
     try {
       return localStorage.getItem(k);
     } catch {
@@ -16,11 +26,13 @@ export const store = {
     }
   },
   set(k: string, v: string) {
+    if (LOCAL) return void memory.set(k, v);
     try {
       localStorage.setItem(k, v);
     } catch {}
   },
   del(k: string) {
+    if (LOCAL) return void memory.delete(k);
     try {
       localStorage.removeItem(k);
     } catch {}
@@ -50,15 +62,30 @@ class Socket {
   }
 
   private wake = () => {
-    if (document.visibilityState !== 'visible') return;
+    if (LOCAL || document.visibilityState !== 'visible') return;
     if (this.ws && this.ws.readyState <= WebSocket.OPEN) return;
     clearTimeout(this.timer);
     this.open();
   };
 
+  private local: import('./local.ts').LocalLink | null = null;
+
   private open() {
     if (this.dead) return;
     this.onStatus('connecting');
+    if (LOCAL) {
+      void import('./local.ts').then(({ connect }) => {
+        if (this.dead) return;
+        this.local = connect((m) => {
+          if (m.t === 'state') offset = m.now - Date.now();
+          this.onMsg(m);
+        });
+        this.onStatus('open');
+        const h = this.hello();
+        if (h) this.send(h);
+      });
+      return;
+    }
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     this.ws = ws;
     ws.onopen = () => {
@@ -86,7 +113,8 @@ class Socket {
   }
 
   send(m: ClientMsg) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
+    if (this.local) this.local.send(m);
+    else if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
   }
 
   close() {
@@ -95,6 +123,7 @@ class Socket {
     document.removeEventListener('visibilitychange', this.wake);
     window.removeEventListener('online', this.wake);
     this.ws?.close();
+    this.local?.close();
   }
 }
 
@@ -153,6 +182,12 @@ export async function uploadPhoto(code: string, token: string, kind: 'team' | 'p
   bmp.close();
   const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
   if (!blob) throw new Error("Couldn't read that photo");
+  if (LOCAL) {
+    const { savePhoto } = await import('./local.ts');
+    const err = savePhoto(code, token, kind, new Uint8Array(await blob.arrayBuffer()));
+    if (err) throw new Error(err);
+    return;
+  }
   const res = await fetch(`/api/photo?room=${encodeURIComponent(code)}&kind=${kind}`, {
     method: 'POST',
     headers: { 'x-player-token': token, 'content-type': 'image/jpeg' },

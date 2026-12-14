@@ -1,4 +1,4 @@
-import { Room, type Peer } from './room.ts';
+import { Room, type Peer, type PhotoUrl } from './room.ts';
 import type { ClientMsg } from '../shared/protocol.ts';
 
 const ROOM_TTL_MS = 12 * 60 * 60_000;
@@ -14,10 +14,13 @@ export class Hub {
   readonly rooms = new Map<string, Room>();
   private joinUrl: string;
   private dev: boolean;
+  private photoUrl: PhotoUrl | undefined;
 
-  constructor(joinUrl: string, dev = false) {
+  /** The Node server feeds this WebSocket messages; /dev runs one inside the page (src/client/local.ts). */
+  constructor(joinUrl: string, dev = false, photoUrl?: PhotoUrl) {
     this.joinUrl = joinUrl;
     this.dev = dev;
+    this.photoUrl = photoUrl;
   }
 
   /** Bots only in rooms that ask for them (`/dev`, test scripts), never in a host's real game. */
@@ -26,7 +29,7 @@ export class Hub {
     do {
       code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
     } while (this.rooms.has(code));
-    const room = new Room(code, this.joinUrl, this.dev && dev);
+    const room = new Room(code, this.joinUrl, this.dev && dev, this.photoUrl);
     this.rooms.set(code, room);
     return room;
   }

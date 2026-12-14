@@ -25,7 +25,9 @@ To add a game, follow `.claude/skills/mini-game/SKILL.md`.
 
 ## Dev mode
 
-`DEV=1 ./restart.sh`, then open `/dev`. You get a match against two bot teams, with the host page and your phone side by side, and can play any listed game from the host's list.
+Open `/dev` for a match against two bot teams, with the host page and your phone side by side. You can play any game in the host's list. The whole match runs inside the page, so `/dev` also works on static hosting such as Vercel. Reloading starts a fresh match.
+
+Real games need the Node server. `vercel.json` only routes the app's pages; it can't host rooms for several phones. `DEV=1` on the server lets test scripts make bot rooms (`scripts/dev.mjs`).
 
 ## Checks
 

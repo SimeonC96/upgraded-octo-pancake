@@ -5,6 +5,9 @@ import { DEFAULT_POINTS, MAX_PLACE_POINTS, ordinal, score, type Placing } from '
 import { FACTORIES } from './games/index.ts';
 import type { Entrant, MiniGame } from './games/types.ts';
 
+/** A stored photo's URL; changes with `ver`, so a new photo gets a new URL. */
+export type PhotoUrl = (code: string, kind: 'team' | 'player', id: string, ver: number, jpeg: Uint8Array) => string;
+
 const MAX_TEAMS = PALETTE.length;
 const LOG_LEN = 200;
 /** Countdown between the host picking a game and controls opening. */
@@ -97,10 +100,14 @@ export class Room {
   private eventSeq = 0;
   private dirty = false;
 
-  constructor(code: string, joinUrl: string, dev = false) {
+  /** Where views point for a stored photo: the server's /photo route, or an object URL when the room runs in a page. */
+  private photoUrl: PhotoUrl;
+
+  constructor(code: string, joinUrl: string, dev = false, photoUrl?: PhotoUrl) {
     this.code = code;
     this.joinUrl = joinUrl;
     this.dev = dev;
+    this.photoUrl = photoUrl ?? ((code, kind, id, ver) => `/photo/${code}/${kind}/${id}?v=${ver}`);
   }
 
   // ── peers & views ──────────────────────────────────────────
@@ -153,7 +160,6 @@ export class Room {
   }
 
   private common(): CommonView {
-    const url = (kind: 'team' | 'player', id: string, ver: number) => `/photo/${this.code}/${kind}/${id}?v=${ver}`;
     return {
       code: this.code,
       phase: this.phase,
@@ -167,14 +173,14 @@ export class Room {
         color: t.color,
         captainId: t.captainId,
         score: t.score,
-        photo: t.photo ? url('team', t.id, t.photoVer) : null,
+        photo: t.photo ? this.photoUrl(this.code, 'team', t.id, t.photoVer, t.photo) : null,
       })),
       players: [...this.players.values()].map((p) => ({
         id: p.id,
         name: p.name,
         teamId: p.teamId,
         online: p.online > 0 || p.bot,
-        photo: p.photo ? url('player', p.id, p.photoVer) : null,
+        photo: p.photo ? this.photoUrl(this.code, 'player', p.id, p.photoVer, p.photo) : null,
         ready: p.ready,
       })),
     };
