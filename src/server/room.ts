@@ -3,6 +3,7 @@ import { GAMES, GAME_IDS, isGameId, type GameId } from '../shared/games/index.ts
 import { PALETTE } from '../shared/palette.ts';
 import type { ClientMsg, CommonView, LogEvent, Phase, RoundView, ServerMsg, Settings, View } from '../shared/protocol.ts';
 import { DEFAULT_POINTS, MAX_PLACE_POINTS, ordinal, score, type Placing } from '../shared/scoring.ts';
+import { STARTER_QUESTIONS, type Question } from '../shared/trivia.ts';
 import { Board } from './board.ts';
 import { FACTORIES } from './games/index.ts';
 import type { Entrant, MiniGame } from './games/types.ts';
@@ -115,12 +116,22 @@ export class Room {
 
   /** Where views point for a stored photo: the server's /photo route, or an object URL when the room runs in a page. */
   private photoUrl: PhotoUrl;
+  /** The shared question list (the hub's), read fresh each time a trivia game starts. */
+  private questionList: () => Question[];
+  /** Questions already asked this match, so trivia games don't repeat them while others are left. */
+  private asked = new Set<string>();
 
-  constructor(code: string, joinUrl: string, dev = false, photoUrl?: PhotoUrl) {
+  constructor(code: string, joinUrl: string, dev = false, photoUrl?: PhotoUrl, questions: () => Question[] = () => STARTER_QUESTIONS) {
     this.code = code;
     this.joinUrl = joinUrl;
     this.dev = dev;
     this.photoUrl = photoUrl ?? ((code, kind, id, ver) => `/photo/${code}/${kind}/${id}?v=${ver}`);
+    this.questionList = questions;
+  }
+
+  /** Sends everyone a fresh view, e.g. after the shared question list changed. */
+  refresh() {
+    this.changed();
   }
 
   // ── peers & views ──────────────────────────────────────────
@@ -159,7 +170,7 @@ export class Room {
   }
 
   private view(peer: Peer, common: CommonView): View {
-    if (peer.role === 'host') return { ...common, role: 'host', events: this.events };
+    if (peer.role === 'host') return { ...common, role: 'host', events: this.events, questions: this.questionList().length };
     if (peer.role === 'screen') return { ...common, role: 'screen' };
     const p = this.players.get(peer.playerId!)!;
     const round = common.round && this.round ? { ...common.round, mine: this.round.play.mine(this.entrant(p)) } : common.round;
@@ -260,6 +271,7 @@ export class Room {
         this.rounds = 0;
         for (const t of this.teams.values()) t.score = 0;
         this.lastGame = {};
+        this.asked.clear();
         this.board = this.newBoard();
         this.log('game', 'Game started');
         return null;
@@ -270,6 +282,7 @@ export class Room {
         if (this.round && (!this.round.result || this.round.board)) return 'Round still running';
         if (this.board && !['move', 'over'].includes(this.board.phase)) return 'Wait for the move phase';
         if (!isGameId(m.game)) return 'Unknown game';
+        if (!this.canPlay(m.game)) return 'Add questions first';
         return this.startRound(m.game, false);
       case 'skip':
         if (!this.board || this.board.phase === 'over') return 'Nothing to skip';
@@ -367,10 +380,32 @@ export class Room {
       players: () => [...this.players.values()].filter((p) => ids.has(p.teamId)).map((p) => this.entrant(p)),
       startsAt,
       rng: randomInt,
+      questions: (n) => this.drawQuestions(n),
     }) as MiniGame;
     this.round = { game, n: ++this.rounds, startsAt, teams: order, play, result: null, doneAt: null, board };
     this.log('game', `${GAMES[game].name} started`);
     return null;
+  }
+
+  /** Trivia games need enough questions in the shared list. */
+  private canPlay(game: GameId) {
+    const trivia = GAMES[game].trivia;
+    return !trivia || this.questionList().length >= trivia.minQuestions;
+  }
+
+  /** Up to `n` questions from the shared list in random order, ones not asked this match first. */
+  private drawQuestions(n: number): Question[] {
+    const shuffle = (xs: Question[]) => {
+      for (let i = xs.length - 1; i > 0; i--) {
+        const j = randomInt(i + 1);
+        [xs[i], xs[j]] = [xs[j], xs[i]];
+      }
+      return xs;
+    };
+    const list = this.questionList();
+    const picked = [...shuffle(list.filter((q) => !this.asked.has(q.id))), ...shuffle(list.filter((q) => this.asked.has(q.id)))].slice(0, n);
+    for (const q of picked) this.asked.add(q.id);
+    return picked.map((q) => ({ ...q, answers: [...q.answers] }));
   }
 
   private newBoard(): Board {
@@ -388,7 +423,7 @@ export class Room {
         teamName: (id) => this.teams.get(id)?.name ?? 'A team',
         log: (text) => this.log('game', text),
         startGame: (kind) => {
-          const pool = GAME_IDS.filter((g) => GAMES[g].kind === kind);
+          const pool = GAME_IDS.filter((g) => GAMES[g].kind === kind && this.canPlay(g));
           const fresh = pool.filter((g) => g !== this.lastGame[kind]);
           const choice = (fresh.length ? fresh : pool)[randomInt((fresh.length ? fresh : pool).length || 1)];
           if (!choice) return false;

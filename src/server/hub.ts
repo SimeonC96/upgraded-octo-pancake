@@ -1,5 +1,7 @@
 import { Room, type Peer, type PhotoUrl } from './room.ts';
 import type { ClientMsg } from '../shared/protocol.ts';
+import { cleanQuestions } from '../shared/trivia.ts';
+import { QuestionBank } from './questions.ts';
 
 const ROOM_TTL_MS = 12 * 60 * 60_000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -15,12 +17,21 @@ export class Hub {
   private joinUrl: string;
   private dev: boolean;
   private photoUrl: PhotoUrl | undefined;
+  /** The question list every room shares. */
+  readonly bank: QuestionBank;
+  /** Connections showing the question list, sent it again after every change. */
+  private planners = new Set<Client>();
 
   /** The Node server feeds this WebSocket messages; /dev runs one inside the page (src/client/local.ts). */
-  constructor(joinUrl: string, dev = false, photoUrl?: PhotoUrl) {
+  constructor(joinUrl: string, dev = false, photoUrl?: PhotoUrl, bank = new QuestionBank()) {
     this.joinUrl = joinUrl;
     this.dev = dev;
     this.photoUrl = photoUrl;
+    this.bank = bank;
+    bank.watch(() => {
+      for (const c of this.planners) c.send({ t: 'questions', questions: bank.list });
+      for (const room of this.rooms.values()) room.refresh();
+    });
   }
 
   /** Bots only in rooms that ask for them (`/dev`, test scripts), never in a host's real game. */
@@ -29,7 +40,7 @@ export class Hub {
     do {
       code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
     } while (this.rooms.has(code));
-    const room = new Room(code, this.joinUrl, this.dev && dev, this.photoUrl);
+    const room = new Room(code, this.joinUrl, this.dev && dev, this.photoUrl, () => this.bank.list);
     this.rooms.set(code, room);
     return room;
   }
@@ -54,6 +65,7 @@ export class Hub {
   }
 
   disconnect(c: Client) {
+    this.planners.delete(c);
     c.room?.detach(c);
   }
 
@@ -79,6 +91,15 @@ export class Hub {
         const me = room.devSetup();
         c.send({ t: 'devStarted', code: room.code, hostToken: room.hostToken, token: me.token });
         return;
+      }
+      case 'plan':
+        this.planners.add(c);
+        return c.send({ t: 'questions', questions: this.bank.list });
+      case 'setQuestions': {
+        if (!this.planners.has(c)) return;
+        const list = cleanQuestions(m.questions);
+        if (typeof list === 'string') return fail(list);
+        return this.bank.set(list);
       }
       case 'host': {
         const room = this.roomFor(m.code);

@@ -6,6 +6,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Hub, type Client as HubClient } from './hub.ts';
+import { QuestionBank } from './questions.ts';
+import { cleanQuestions } from '../shared/trivia.ts';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
 
 const PORT = Number(process.env.PORT ?? 4323);
@@ -75,7 +78,30 @@ async function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) 
 
 // ── rooms ──────────────────────────────────────────────────────
 
-const hub = new Hub(PUBLIC_URL, DEV);
+/** The question list everybody shares, kept across restarts. */
+const QUESTIONS_FILE = process.env.QUESTIONS_FILE ?? path.resolve(import.meta.dirname, '../../data/questions.json');
+
+function loadQuestions() {
+  try {
+    const list = cleanQuestions(JSON.parse(readFileSync(QUESTIONS_FILE, 'utf8')));
+    if (typeof list !== 'string') return list;
+    console.error(`${QUESTIONS_FILE}: ${list}; using the starter questions`);
+  } catch {
+    // No file yet: the starter questions until someone plans their own.
+  }
+  return null;
+}
+
+const bank = new QuestionBank(loadQuestions(), (list) => {
+  try {
+    mkdirSync(path.dirname(QUESTIONS_FILE), { recursive: true });
+    writeFileSync(QUESTIONS_FILE, JSON.stringify(list, null, 2));
+  } catch (e) {
+    console.error(`couldn't save ${QUESTIONS_FILE}`, e);
+  }
+});
+
+const hub = new Hub(PUBLIC_URL, DEV, undefined, bank);
 const roomFor = (code: unknown) => hub.roomFor(code);
 
 setInterval(() => hub.tick(Date.now()), 100);
@@ -123,7 +149,7 @@ const server = http.createServer((req, res) => {
   if (photo) return servePhoto(res, photo[1], photo[2] as 'team' | 'player', photo[3]);
   void serveStatic(req, res);
 });
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 256 * 1024 }) // room for the whole question list;
 
 wss.on('connection', (ws) => {
   const c: Client = {

@@ -1,3 +1,4 @@
+import { Quiz } from './Quiz.tsx';
 import { Splashtoon } from './Splashtoon.tsx';
 import type { GameId } from '../../shared/games/index.ts';
 import { TapRace } from './TapRace.tsx';
@@ -15,4 +16,5 @@ export const CLIENT_GAMES: { [K in GameId]: ClientGame<K> } = {
   hogletsexpress: HogletsExpress,
   targetrush: TargetRush,
   backdownthewell: BackDownTheWell,
+  quiz: Quiz,
 };

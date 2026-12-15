@@ -1,4 +1,5 @@
 import type { GameId, GameViews } from '../../shared/games/index.ts';
+import type { Question } from '../../shared/trivia.ts';
 
 /** A player as a mini game sees them. */
 export interface Entrant {
@@ -19,6 +20,11 @@ export interface GameSetup {
   startsAt: number;
   /** Uniform integer in [0, n). Use this, never Math.random, so checks can seed it. */
   rng: (n: number) => number;
+  /**
+   * Trivia games: up to `n` questions from the host's list, ones not yet asked this match first, in
+   * random order. Every trivia game takes its questions from here; none keeps its own.
+   */
+  questions: (n: number) => Question[];
 }
 
 /**

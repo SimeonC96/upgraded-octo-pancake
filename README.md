@@ -32,6 +32,8 @@ Games come in two kinds:
 - **Versus**: every team plays live at once. Example: Tap Race.
 - **Trial**: each player does their own timed or scored run while the round is open, and teams rank by their players' bests. Example: Target Rush.
 
+Trivia games (Quiz, The Hoglets Express) ask questions from one question list that every room shares. Hosts plan it with the ❓ button on the host page, or at `/plan`. The server saves it to `data/questions.json` (set `QUESTIONS_FILE` to move it). In `/dev` it is kept in the browser instead. It starts with a few Tube questions. A trivia game is skipped while the list is too short for a round.
+
 To add a game, follow `.claude/skills/mini-game/SKILL.md`.
 
 ## Dev mode
@@ -44,6 +46,7 @@ Real games need the Node server. `vercel.json` only routes the app's pages; it c
 
 - `node --disable-warning=ExperimentalWarning scripts/check-games.ts` plays every game with bots.
 - `node --disable-warning=ExperimentalWarning scripts/check-board.ts` plays whole board matches. It checks that routes follow the track, scores stay at 0 or above, and matches end. `scripts/check-map.ts` checks the map itself.
+- `node scripts/questions.mjs` checks the shared question list and Quiz against a running `DEV=1` server.
 - `node scripts/round.mjs` checks scored rounds and a board move, and `node scripts/lobby.mjs` checks the team flow, both against a running `DEV=1` server. `node --disable-warning=ExperimentalWarning scripts/dev.mjs` checks dev mode.
 
 ## Issue bot

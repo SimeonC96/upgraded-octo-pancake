@@ -1,7 +1,8 @@
 import {
-  HYPER_FROM, ICE_SLIDE, MAX_QUESTIONS, MODS, MOD_IDS, MYSTERY_SPACES, QUESTION_MS, REVEAL_MS, SCRAMBLE_MS, TRACK_LENGTH, TRIVIA,
-  type IcePatch, type ModId, type TrainTeam, type Trivia,
+  HYPER_FROM, ICE_SLIDE, MAX_QUESTIONS, MODS, MOD_IDS, MYSTERY_SPACES, QUESTION_MS, REVEAL_MS, SCRAMBLE_MS, TRACK_LENGTH,
+  type IcePatch, type ModId, type TrainTeam,
 } from '../../shared/games/hogletsexpress.ts';
+import type { Question as Listed } from '../../shared/trivia.ts';
 import type { Entrant, GameSetup, MiniGame } from './types.ts';
 
 interface Question {
@@ -20,11 +21,12 @@ export function hogletsExpress(setup: GameSetup): MiniGame<'hogletsexpress'> {
     }
     return a;
   };
-  const total = Math.min(MAX_QUESTIONS, TRIVIA.length);
-  const deck: Trivia[] = shuffle(TRIVIA).slice(0, total);
-  const ask = (t: Trivia): Question => {
-    const order = shuffle([0, 1, 2, 3]);
-    return { text: t.q, options: order.map((i) => t.options[i]), answer: order.indexOf(t.a) };
+  // From the shared question list, like every trivia game.
+  const deck: Listed[] = setup.questions(MAX_QUESTIONS);
+  const total = deck.length;
+  const ask = (t: Listed): Question => {
+    const order = shuffle(t.answers.map((_, i) => i));
+    return { text: t.text, options: order.map((i) => t.answers[i]), answer: order.indexOf(t.correct) };
   };
 
   const teams: TrainTeam[] = setup.teams.map((teamId) => ({
@@ -38,7 +40,7 @@ export function hogletsExpress(setup: GameSetup): MiniGame<'hogletsexpress'> {
   const turns = new Map<string, number>();
 
   let q = 0;
-  let question: Question;
+  let question: Question = { text: '', options: [], answer: 0 };
   let phase: 'question' | 'reveal' = 'question';
   let deadline = setup.startsAt + QUESTION_MS;
   let hyper = false;
@@ -69,7 +71,9 @@ export function hogletsExpress(setup: GameSetup): MiniGame<'hogletsexpress'> {
     pickDrivers();
     if (hyper && q > 0) news = '⚡ Hyper-Prompt: +4 right, −2 wrong';
   };
-  begin(setup.startsAt);
+  // With no questions there's no race: it ends at once, everyone tied.
+  if (total) begin(setup.startsAt);
+  else over = true;
   news = 'All aboard!';
 
   /** Moves a sleigh forward, paying mystery gifts and tripping ice patches on the way. */
@@ -146,7 +150,7 @@ export function hogletsExpress(setup: GameSetup): MiniGame<'hogletsexpress'> {
         return null;
       }
 
-      if (typeof d.answer !== 'number' || !Number.isInteger(d.answer) || d.answer < 0 || d.answer > 3) return null;
+      if (typeof d.answer !== 'number' || !Number.isInteger(d.answer) || d.answer < 0 || d.answer >= question.options.length) return null;
       if (now < t.scrambledUntil) return null;
       t.answered = true;
       choice.set(t.teamId, { idx: d.answer, at: now });
@@ -200,7 +204,7 @@ export function hogletsExpress(setup: GameSetup): MiniGame<'hogletsexpress'> {
         return { use: true, target: rivals.length ? rivals[setup.rng(rivals.length)].teamId : undefined };
       }
       if (setup.rng(25) !== 0) return null;
-      return { answer: setup.rng(10) < 6 ? question.answer : setup.rng(4) };
+      return { answer: setup.rng(10) < 6 ? question.answer : setup.rng(question.options.length) };
     },
   };
 }

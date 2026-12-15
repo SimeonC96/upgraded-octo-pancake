@@ -45,6 +45,25 @@ Register every game in `src/shared/games/index.ts` (`GameViews` + `GAMES`), `src
 (`FACTORIES`) and `src/client/games/index.ts` (`CLIENT_GAMES`). A trial's `GameViews` entry is
 `{ state: TrialState; mine: TrialMine<YourRunView> }`.
 
+## Trivia games
+
+Any game built on questions (quizzes, true/false, buzzers, "closest number") is a **trivia** game, and
+takes every question from the one shared question list that hosts plan on the host page (❓) or at
+`/plan` (`src/shared/trivia.ts`, kept by the hub in `src/server/questions.ts`, saved to
+`data/questions.json`). Never ship a game with its own questions. To build one:
+
+- Mark it in `GAMES` with `trivia: { minQuestions }`, the fewest questions a round can work with. With
+  fewer in the list, the board leaves the game out and the dev picker greys it out.
+- Call `setup.questions(n)` once, at the start, for up to `n` questions (ones not asked yet this match
+  come first). Use however many come back. Each has `text`, 2–4 `answers` and `correct`.
+- Keep the right answer out of `state()` and `mine()` until answering closes. Every phone receives
+  `state()`.
+- Tag each answer with the question number (Quiz's `{ q, answer }`) so a late tap can't count on the
+  next question.
+
+Quiz (`src/server/games/quiz.ts`, `src/client/games/Quiz.tsx`) is the worked example.
+`node scripts/questions.mjs <ws url>` checks the list end to end against a DEV=1 server.
+
 ## Designing the game
 
 Settle these before writing code; if the request leaves one open, choose something sensible and say so.

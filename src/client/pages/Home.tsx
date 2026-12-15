@@ -27,6 +27,9 @@ export function Home() {
       <a class="button ghost" href="/host">
         Host a game
       </a>
+      <a class="button ghost" href="/plan">
+        Questions
+      </a>
     </div>
   );
 }

@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { GAME_IDS, isGameId, type GameId } from '../src/shared/games/index.ts';
 import { FACTORIES } from '../src/server/games/index.ts';
+import { STARTER_QUESTIONS } from '../src/shared/trivia.ts';
 import type { Entrant } from '../src/server/games/types.ts';
 
 const STEP_MS = 50;
@@ -24,7 +25,7 @@ function play(game: GameId, sizes: number[], label: string) {
   const teams = sizes.map((_, i) => `team${i}`);
   const players: Entrant[] = sizes.flatMap((n, i) => Array.from({ length: n }, (_, k) => ({ id: `p${i}-${k}`, name: `P${i}${k}`, teamId: `team${i}`, online: true })));
   const startsAt = 1_000_000;
-  const g = FACTORIES[game]({ teams, players: () => players, startsAt, rng });
+  const g = FACTORIES[game]({ teams, players: () => players, startsAt, rng, questions: (n) => STARTER_QUESTIONS.slice(0, n) });
 
   assert.equal(g.result(), null, `${label}: no result before it starts`);
   for (const junk of JUNK) for (const p of players) g.input(p, junk, startsAt);

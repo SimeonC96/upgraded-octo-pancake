@@ -1,5 +1,6 @@
 import type { BoardMove, BoardView } from './board/rules.ts';
 import type { GameId, GameViews } from './games/index.ts';
+import type { Question } from './trivia.ts';
 import type { PlacePoints, Placing } from './scoring.ts';
 
 export type { GameId, PlacePoints, Placing };
@@ -74,6 +75,8 @@ export interface CommonView {
 
 export interface HostView extends CommonView {
   role: 'host';
+  /** How many questions the shared list has (trivia games need some). */
+  questions: number;
   /** Everything players have done, for the host's log. */
   events: LogEvent[];
 }
@@ -103,6 +106,11 @@ export type ClientMsg =
   | { t: 'join'; code: string; name: string; teamId: string }
   /** From the room QR: creates a team with this player as captain. */
   | { t: 'newTeam'; code: string; name: string; teamName: string }
+  // planning: the question list everybody shares, edited from the host page or /plan
+  /** Sends the list now and after every change. */
+  | { t: 'plan' }
+  /** Replaces the whole list. */
+  | { t: 'setQuestions'; questions: Question[] }
   // host
   | { t: 'updateTeam'; id: string; name?: string; color?: string }
   | { t: 'removeTeam'; id: string }
@@ -132,5 +140,7 @@ export type ServerMsg =
   | { t: 'devStarted'; code: string; hostToken: string; token: string }
   | { t: 'joined'; token: string }
   | { t: 'state'; now: number; view: View }
+  /** To planners: the shared question list. */
+  | { t: 'questions'; questions: Question[] }
   /** `room`: the room is gone; `token`: this phone's player is gone. */
   | { t: 'error'; msg: string; code?: 'room' | 'token' };

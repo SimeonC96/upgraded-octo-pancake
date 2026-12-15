@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { GAME_IDS, GAMES } from '../../shared/games/index.ts';
 import { PALETTE } from '../../shared/palette.ts';
 import type { HostView, LogEvent, TeamInfo } from '../../shared/protocol.ts';
@@ -5,6 +6,7 @@ import { ordinal } from '../../shared/scoring.ts';
 import { isLocal, store, useRoom, type Send } from '../net.ts';
 import { BoardBig } from '../board/Board.tsx';
 import { RoundBig } from '../round.tsx';
+import { Planner } from './Plan.tsx';
 import { Play } from './Play.tsx';
 import { Field, Loading, Members, Offline, QR, ReadyBadge, Scoreboard, TeamMark, Toast, allTeamsReady, cls, joinLink } from '../ui.tsx';
 
@@ -17,6 +19,7 @@ const EVENT_ICON: Record<LogEvent['kind'], string> = {
 };
 
 export function Host() {
+  const [planning, setPlanning] = useState(false);
   const { view, status, toast, send } = useRoom(
     () => {
       try {
@@ -47,6 +50,9 @@ export function Host() {
           {view.dev && <span class="dev-tag">DEV</span>}
         </span>
         <span class="row">
+          <button class={cls('ghost small', planning && 'on')} onClick={() => setPlanning(!planning)}>
+            ❓ {view.questions}
+          </button>
           {view.dev && (
             <a class="button ghost small" href="/dev">
               New test
@@ -60,7 +66,7 @@ export function Host() {
           )}
         </span>
       </header>
-      {view.phase === 'lobby' ? <Lobby v={view} send={send} /> : <Running v={view} send={send} />}
+      {planning ? <Planner onDone={() => setPlanning(false)} /> : view.phase === 'lobby' ? <Lobby v={view} send={send} /> : <Running v={view} send={send} />}
       <Toast msg={toast} />
     </div>
   );
@@ -169,13 +175,13 @@ function SettingsCard({ v, send }: { v: HostView; send: Send }) {
   );
 }
 
-function GamePicker({ send }: { send: Send }) {
+function GamePicker({ v, send }: { v: HostView; send: Send }) {
   return (
     <section class="card">
       <h2>Next game</h2>
       <div class="game-picker">
         {GAME_IDS.map((id) => (
-          <button key={id} class="game-btn" onClick={() => send({ t: 'play', game: id })}>
+          <button key={id} class="game-btn" disabled={(GAMES[id].trivia?.minQuestions ?? 0) > v.questions} onClick={() => send({ t: 'play', game: id })}>
             <span class="row spread game-top">
               <span class="game-icon">{GAMES[id].icon}</span>
               <span class="game-kind">{GAMES[id].kind === 'trial' ? 'Trial' : 'Versus'}</span>
@@ -209,7 +215,7 @@ function Running({ v, send }: { v: HostView; send: Send }) {
           </button>
         )}
       </div>
-      {picker && <GamePicker send={send} />}
+      {picker && <GamePicker v={v} send={send} />}
       <SettingsCard v={v} send={send} />
       <EventLog v={v} />
       <button class="danger" onClick={() => confirm('End the game?') && send({ t: 'end' })}>

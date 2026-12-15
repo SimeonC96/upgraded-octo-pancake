@@ -1,4 +1,6 @@
 import { Hub, type Client } from '../server/hub.ts';
+import { QuestionBank } from '../server/questions.ts';
+import { cleanQuestions } from '../shared/trivia.ts';
 import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
 
 /**
@@ -7,6 +9,17 @@ import type { ClientMsg, ServerMsg } from '../shared/protocol.ts';
  * in-memory connection to it instead. Loaded only on /dev.
  */
 const photos = new Map<string, string>();
+/** With no server, the shared question list lives in this browser. */
+const QUESTIONS_KEY = 'party:questions';
+const saved = (() => {
+  try {
+    const list = cleanQuestions(JSON.parse(localStorage.getItem(QUESTIONS_KEY) ?? 'null'));
+    return typeof list === 'string' ? null : list;
+  } catch {
+    return null;
+  }
+})();
+const bank = new QuestionBank(saved, (list) => localStorage.setItem(QUESTIONS_KEY, JSON.stringify(list)));
 const hub = new Hub(location.origin, true, (code, kind, id, ver, jpeg) => {
   const key = `${code}/${kind}/${id}/${ver}`;
   let url = photos.get(key);
@@ -15,7 +28,7 @@ const hub = new Hub(location.origin, true, (code, kind, id, ver, jpeg) => {
     photos.set(key, url);
   }
   return url;
-});
+}, bank);
 setInterval(() => hub.tick(Date.now()), 100);
 
 export interface LocalLink {
