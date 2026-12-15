@@ -1,0 +1,13 @@
+services:
+  issue-bot:
+    build: .
+    env_file: .env
+    # tini passes `docker stop` on to the service, which stops gh and Claude cleanly.
+    init: true
+    stop_grace_period: 60s
+    restart: unless-stopped
+    volumes:
+      - data:/data
+
+volumes:
+  data:

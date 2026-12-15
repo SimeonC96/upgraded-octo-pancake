@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Runs Claude Code as the claude user in the bot's working copy: sudo -u claude run-claude [args].
+# sudo passes on only the Claude token and the git identity (see the Dockerfile), never GH_TOKEN.
+set -euo pipefail
+umask 002
+export HOME=/home/claude
+cd /data/repo
+exec claude "$@"

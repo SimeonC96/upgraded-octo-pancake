@@ -45,3 +45,7 @@ Real games need the Node server. `vercel.json` only routes the app's pages; it c
 - `node --disable-warning=ExperimentalWarning scripts/check-games.ts` plays every game with bots.
 - `node --disable-warning=ExperimentalWarning scripts/check-board.ts` plays whole board matches. It checks that routes follow the track, scores stay at 0 or above, and matches end. `scripts/check-map.ts` checks the map itself.
 - `node scripts/round.mjs` checks scored rounds and a board move, and `node scripts/lobby.mjs` checks the team flow, both against a running `DEV=1` server. `node --disable-warning=ExperimentalWarning scripts/dev.mjs` checks dev mode.
+
+## Issue bot
+
+Claude works on an issue when SimeonC96 mentions @claude in it or in a comment. It commits as your git identity, pushes to `main` and replies on the issue. It runs as a Docker container on your own machine: see [issue-bot/README.md](issue-bot/README.md).
