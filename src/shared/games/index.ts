@@ -1,4 +1,5 @@
 import type { SplashtoonMine, SplashtoonState } from './splashtoon.ts';
+import type { VibeMine, VibeState } from './vibecoders.ts';
 import type { TapRaceMine, TapRaceState } from './taprace.ts';
 import type { TargetRunView } from './targetrush.ts';
 import type { ScoreFormat, TrialMine, TrialState } from '../trial.ts';
@@ -10,6 +11,7 @@ import type { ScoreFormat, TrialMine, TrialState } from '../trial.ts';
 export interface GameViews {
   taprace: { state: TapRaceState; mine: TapRaceMine };
   splashtoon: { state: SplashtoonState; mine: SplashtoonMine };
+  vibecoders: { state: VibeState; mine: VibeMine };
   targetrush: { state: TrialState; mine: TrialMine<TargetRunView> };
 }
 
@@ -31,6 +33,7 @@ export type GameMeta = MetaBase & ({ kind: 'versus' } | { kind: 'trial'; better:
 export const GAMES: Record<GameId, GameMeta> = {
   taprace: { kind: 'versus', name: 'Tap Race', icon: '👆', blurb: 'Tap to race your team to the finish' },
   splashtoon: { kind: 'versus', name: 'Splashtoon', icon: '💦', blurb: 'Tap to mark turf; most ground wins' },
+  vibecoders: { kind: 'versus', name: 'Prompt Cauldron', icon: '🧪', blurb: 'Draw tokens, ship before 8 glitches; shop between rounds' },
   targetrush: { kind: 'trial', name: 'Target Rush', icon: '🎯', blurb: 'Hit 10 targets fast; misses cost time', better: 'lower', format: 'time' },
 };
 
