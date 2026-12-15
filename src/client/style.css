@@ -1370,3 +1370,105 @@ input:focus {
   bottom: 18%;
   font-size: 1.5rem;
 }
+
+/* ── Hoglets Express ── */
+.hoglets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hoglets.hyper {
+  box-shadow: inset 0 0 0 3px #f5c542;
+  border-radius: 12px;
+}
+.hog-top {
+  align-items: center;
+}
+.hog-news {
+  text-align: right;
+}
+.hog-q {
+  font-weight: 700;
+  font-size: 1.05rem;
+  text-align: center;
+}
+.hog-opts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+.hog-opt {
+  background: var(--card);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+.hog-opt.right,
+.hog-ans.right {
+  outline: 3px solid #4caf50;
+}
+.hog-gift {
+  position: absolute;
+  top: -2px;
+  transform: translateX(-50%);
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+.hog-status {
+  min-width: 2ch;
+  text-align: center;
+}
+.screen .hog-q {
+  font-size: 1.8rem;
+}
+.screen .hog-opts {
+  font-size: 1.3rem;
+}
+.hog-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hog-answers {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.hog-ans {
+  background: var(--card);
+  color: inherit;
+  border: 2px solid var(--c);
+  border-radius: 12px;
+  font-size: 1.05rem;
+  padding: 6px;
+}
+.hog-ans.picked {
+  background: var(--c);
+}
+.hog-ans:disabled:not(.picked) {
+  opacity: 0.6;
+}
+.hog-wait {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hog-mods {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.hog-target {
+  flex: 1;
+  background: var(--c, var(--accent));
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px;
+}
