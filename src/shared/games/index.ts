@@ -2,6 +2,7 @@ import type { SplashtoonMine, SplashtoonState } from './splashtoon.ts';
 import type { VibeMine, VibeState } from './vibecoders.ts';
 import type { TapRaceMine, TapRaceState } from './taprace.ts';
 import type { TargetRunView } from './targetrush.ts';
+import type { WellRunView } from './backdownthewell.ts';
 import type { ScoreFormat, TrialMine, TrialState } from '../trial.ts';
 
 /**
@@ -13,6 +14,7 @@ export interface GameViews {
   splashtoon: { state: SplashtoonState; mine: SplashtoonMine };
   vibecoders: { state: VibeState; mine: VibeMine };
   targetrush: { state: TrialState; mine: TrialMine<TargetRunView> };
+  backdownthewell: { state: TrialState; mine: TrialMine<WellRunView> };
 }
 
 export type GameId = keyof GameViews;
@@ -35,6 +37,7 @@ export const GAMES: Record<GameId, GameMeta> = {
   splashtoon: { kind: 'versus', name: 'Splashtoon', icon: '💦', blurb: 'Tap to mark turf; most ground wins' },
   vibecoders: { kind: 'versus', name: 'Prompt Cauldron', icon: '🧪', blurb: 'Draw tokens, ship before 8 glitches; shop between rounds' },
   targetrush: { kind: 'trial', name: 'Target Rush', icon: '🎯', blurb: 'Hit 10 targets fast; misses cost time', better: 'lower', format: 'time' },
+  backdownthewell: { kind: 'trial', name: 'Back Down the Well', icon: '🪣', blurb: 'Whack the women on the beat; leave the honey', better: 'higher', format: 'points' },
 };
 
 export const GAME_IDS = Object.keys(GAMES) as GameId[];

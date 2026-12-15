@@ -2,6 +2,7 @@ import { Splashtoon } from './Splashtoon.tsx';
 import type { GameId } from '../../shared/games/index.ts';
 import { TapRace } from './TapRace.tsx';
 import { TargetRush } from './TargetRush.tsx';
+import { BackDownTheWell } from './BackDownTheWell.tsx';
 import { VibeCoders } from './VibeCoders.tsx';
 import type { ClientGame } from './types.ts';
 
@@ -11,4 +12,5 @@ export const CLIENT_GAMES: { [K in GameId]: ClientGame<K> } = {
   splashtoon: Splashtoon,
   vibecoders: VibeCoders,
   targetrush: TargetRush,
+  backdownthewell: BackDownTheWell,
 };

@@ -2,6 +2,7 @@ import { splashtoon } from './splashtoon.ts';
 import type { GameId } from '../../shared/games/index.ts';
 import { tapRace } from './taprace.ts';
 import { targetRush } from './targetrush.ts';
+import { backDownTheWell } from './backdownthewell.ts';
 import { vibecoders } from './vibecoders.ts';
 import type { GameFactory } from './types.ts';
 
@@ -11,4 +12,5 @@ export const FACTORIES: { [K in GameId]: GameFactory<K> } = {
   splashtoon,
   vibecoders,
   targetrush: targetRush,
+  backdownthewell: backDownTheWell,
 };
